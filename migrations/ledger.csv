@@ -5,3 +5,5 @@ timestamp,task_id,level_reached,pass,failure_reason,next_action
 2026-12-29T02:33Z,p2-first-task,L3,pass,score_topk_selector-6of6-pass-large-geomean-1.0052x,end-to-end-metrics-verified-on-h20
 2026-12-29T03:08Z,p1-5-full-regression,L1,pass,822-passed-167-skipped-0-failed-as-nonroot-in-h20-container,fence-and-cell-gates-now-documented
 2026-12-29T03:08Z,p1-5-fence-gate,L0,pass,landlock-abi1-skips-instead-of-fails-and-prerequisite-documented,require-kernel-5.19-or-newer-on-amd-host
+2026-12-29T04:34Z,p2-sm90-baselines,L3,pass,gdn_prefill-30of30-pass-large-geomean-0.9995x-on-h20,sm90-dispatch-covers-gdn_prefill-and-kda_forward
+2026-12-29T04:46Z,p2-sm90-baselines,L1,pass,822-passed-167-skipped-0-failed-after-baseline-dispatch,next-add-h20-target-to-docs-and-portfolio

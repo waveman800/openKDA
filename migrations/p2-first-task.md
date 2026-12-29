@@ -16,6 +16,16 @@
       （max_abs=0, max_rel=0, matched=1.0），CUPTI 计时可用。
 - [x] 指标产出：`all geomean 1.0043x`、`large geomean 1.0052x`（primary）、
       `small geomean 1.0034x`（guardrail）；baseline 作候选时约为 1x，符合预期。
+- [x] L3（H20，内置任务）：`gdn_prefill` 不再只能在 Blackwell 上判分。
+      基线按 compute capability 分派——Blackwell 走内置 SM100 CuTe DSL，
+      Hopper 走 flashinfer 自己的 SM90 C++ kernel。H20 全量 30/30 workload
+      PASS（max_abs=0），`all geomean 0.9999x`、`large geomean 0.9995x`
+      （primary）、`small geomean 1.0006x`，timer=cupti。
+      `kda_forward` 同法分派：Blackwell 用 FlashKDA 融合 CUTLASS，
+      以下（含 Hopper）回退到 FLA 的 Triton `chunk_kda`（该任务本来就用它
+      作精度参考）。FLA Triton 路径在 H20 上已实测可跑（输出/状态均有限，
+      量级正常）；该任务的全量判分需 `kda-forward` 真实数据集
+      （`kda.datasets fetch`，约 160MB，需联网），本机尚未拉取。
 - [ ] L4（hardware-gated）：Triton-ROCm 提交对 ROCm 生态基线（aiter /
       flashinfer-ROCm 等价物）给出三档 geomean。
 
@@ -27,10 +37,13 @@
    生产环境必须使用 ≥ 5.19 的内核，不能沿用该绕过。该前提已写入
    `docs/running-experiments.md#host-check-for-the-judges-fence`，测试也按
    同一前提门控（ABI < 2 时 skip 而非 fail）。
-2. **Blackwell 基线**：8 个内置任务的 baseline 走 CuTe DSL 的
-   `tcgen05`/`sm100_utils`，`CUTE_DSL_ARCH` 只接受 sm_100a/103a/110a 等，
-   在 Hopper（sm_90a）上编译即失败。移植到 AMD 前必须先准备 Hopper/ROCm
-   可用的基线，否则任务无法在目标硬件上判分。
+2. **Blackwell 基线（已解除，2/N）**：内置 baseline 里只有 `gdn_prefill`
+   直接嵌了 CuTe DSL 的 `tcgen05`/`sm100_utils` 包，`CUTE_DSL_ARCH` 只接受
+   sm_100a/103a/110a 等，在 Hopper 上编译即失败；`kda_forward` 的计时基线
+   FlashKDA 同属 Blackwell-only。两者现已按 compute capability 分派到
+   Hopper 可用基线（见上方 L3 条目）。其余 6 个任务的基线走 flashinfer /
+   sgl_kernel 的预编译 kernel，没有架构绑定问题，但尚未在 Hopper 上实测。
+   移植到 AMD 前，这条「基线必须能在目标架构上跑」的规则同样适用。
 
 ## 全量回归（H20 容器，非 root 调用者）
 

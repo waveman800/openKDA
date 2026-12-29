@@ -387,7 +387,7 @@
      "real real-kimilinear-gsm8k-8shot-h32-exact large num_heads=32 head_dim=128 total_tokens=5000 num_seqs=1 seq_lens=[5000] real={'sample': 'gsm8k-8shot', 'layers': [0], 'split': None} timed=False reference_fn=recurrence_forward"
     ],
     "reference_fn": "baseline_forward",
-    "timing_baseline_fn": "flashkda_forward",
+    "timing_baseline_fn": "timed_forward",
     "warmup": 3,
     "iters": 30,
     "trials": 3,

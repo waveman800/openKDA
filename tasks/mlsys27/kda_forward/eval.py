@@ -445,6 +445,35 @@ def baseline_forward(
     return output, final_state
 
 
+def _flashkda_runs_here() -> bool:
+    """Whether FlashKDA's Blackwell CUTLASS kernel can run on this device.
+
+    FlashKDA builds against `sm_100a`/`sm_103a` and its kernels are written with
+    `tcgen05`, so on sm_90 and older there is nothing to time. The answer holds
+    for the whole process: the device does not change under a benchmark.
+    """
+    if torch.cuda.is_available():
+        return torch.cuda.get_device_capability() >= (10, 0)
+    return False
+
+
+def timed_forward(q, k, v, g, beta, A_log, dt_bias, scale, initial_state, cu_seqlens):
+    """The timed speedup baseline, on the fastest forward this device can run.
+
+    On Blackwell that is FlashKDA's fused CUTLASS forward. Below Blackwell it is
+    FLA's Triton ``chunk_kda`` -- the same kernel this task trusts as the
+    correctness reference, so a candidate is measured against the fastest
+    available implementation rather than against a kernel that cannot load.
+    """
+    if _flashkda_runs_here():
+        return flashkda_forward(
+            q, k, v, g, beta, A_log, dt_bias, scale, initial_state, cu_seqlens
+        )
+    return baseline_forward(
+        q, k, v, g, beta, A_log, dt_bias, scale, initial_state, cu_seqlens
+    )
+
+
 def flashkda_forward(
     q, k, v, g, beta, A_log, dt_bias, scale, initial_state, cu_seqlens
 ):
@@ -504,7 +533,7 @@ def main(argv: list[str] | None = None) -> None:
         workloads=_all_workloads,
         make_inputs=make_inputs,
         reference_fn=baseline_forward,
-        timing_baseline_fn=flashkda_forward,
+        timing_baseline_fn=timed_forward,
         diagnose_fn=diagnostic_structure,
         verifier=VERIFIER,
         warmup=DEFAULT_WARMUP,

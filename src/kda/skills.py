@@ -24,6 +24,8 @@ class GpuTarget(NamedTuple):
 GPU_TARGETS = {
     "h100": GpuTarget("nvidia", "9.0", "sm_90a", "sm90-hardware"),
     "h200": GpuTarget("nvidia", "9.0", "sm_90a", "sm90-hardware"),
+    # H20 is Hopper's cut-down board: same sm_90a code paths, 78 SMs, less HBM bandwidth.
+    "h20": GpuTarget("nvidia", "9.0", "sm_90a", "sm90-hardware"),
     "b200": GpuTarget("nvidia", "10.0", "sm_100a", "sm100-hardware"),
     "gb200": GpuTarget("nvidia", "10.0", "sm_100a", "sm100-hardware"),
     "b300": GpuTarget("nvidia", "10.3", "sm_103a", "sm100-hardware"),

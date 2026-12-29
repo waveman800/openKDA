@@ -8,7 +8,7 @@ NVIDIA, [`amdgpu-profiling`](amdgpu-profiling/SKILL.md) on Instinct.
 
 | Worker model | Vendor | Build target | Hardware skill |
 | --- | --- | --- | --- |
-| `h100`, `h200` | NVIDIA | `sm_90a` | [`sm90-hardware`](sm90-hardware/SKILL.md) |
+| `h100`, `h200`, `h20` | NVIDIA | `sm_90a` | [`sm90-hardware`](sm90-hardware/SKILL.md) |
 | `b200`, `gb200` | NVIDIA | `sm_100a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
 | `b300`, `gb300` | NVIDIA | `sm_103a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
 | `mi300x`, `mi325x` | AMD | `gfx942` | [`cdna3-hardware`](cdna3-hardware/SKILL.md) |

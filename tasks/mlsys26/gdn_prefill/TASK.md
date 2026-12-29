@@ -31,6 +31,11 @@ interface by wrapping the flashinfer baseline (SM100 CuTe-DSL
 `chunk_gated_delta_rule`), and `repo/dataset/task/workloads/definition.json`
 contains the operator definition and reference specification.
 
+The baseline picks its kernel by the device's compute capability: the bundled
+SM100 CuTe-DSL kernel on Blackwell, and FlashInfer's SM90 C++ kernel on Hopper.
+Speedups are measured against whichever one the host can run, so a Hopper run
+is not comparable to a Blackwell one.
+
 ## Workloads and scoring
 
 30 varlen workloads, shape-stratified by `size_class`: 18 large and 12 small
