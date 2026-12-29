@@ -141,12 +141,12 @@ _CLOCK_TEXT = (
     (" [--lock-clock MHZ]", ""),
     (
         (
-            " `--lock-clock MHZ` locks the job's SM\n"
-            "  clock (exit code `4` if refused); `nvidia-smi -lgc` inside a job is refused."
+            " `--lock-clock MHZ` locks the job's device\n"
+            "  clock (exit code `4` if refused); changing clocks inside a job is refused."
         ),
         (
-            " This backend cannot lock SM clocks\n"
-            "  (`--lock-clock` exits 4), and `nvidia-smi -lgc` inside a job is refused."
+            " This backend cannot lock device clocks\n"
+            "  (`--lock-clock` exits 4); changing clocks inside a job is refused."
         ),
     ),
 )
@@ -165,7 +165,7 @@ def drop_clock_locking(cell: Path) -> None:
 
 
 # A remote backend's Grace Blackwell hosts are aarch64 while the agent container runs here: say where to build.
-_REMOTE_AARCH64 = ("gb200", "gb300")
+_REMOTE_AARCH64 = ("gb200", "gb300", "mi355x")
 
 
 def state_gpu(cell: Path, gpu: str, backend: str = "docker") -> None:
@@ -176,7 +176,11 @@ def state_gpu(cell: Path, gpu: str, backend: str = "docker") -> None:
     if heading not in text:
         raise SystemExit("stage_cells: AGENTS.md no longer has a '## GPU jobs' section")
     target = GPU_TARGETS[gpu]
-    where = f"NVIDIA {gpu.upper()} (compute capability {target.capability}; build for {target.arch})"
+    vendor_name = {"nvidia": "NVIDIA", "amd": "AMD"}[target.vendor]
+    where = (
+        f"{vendor_name} {gpu.upper()} "
+        f"(compute capability {target.capability}; build for {target.arch})"
+    )
     if backend in ("kcoral", "slurm") and gpu in _REMOTE_AARCH64:
         where += ". Their hosts are aarch64: build programs that run there inside the job, not in this container"
     text = text.replace(heading, f"{heading}GPU jobs run on {where}.\n\n", 1)

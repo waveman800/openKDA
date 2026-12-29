@@ -1,7 +1,7 @@
 name = "sparse_mla_prefill_h64_d512"
 pack = "mlsys27"
 definition = "sparse_mla_prefill_h64_d512"
-languages = ["cute", "cuda", "triton", "tilelang", "tirx"]
+languages = ["cute", "cuda", "hip", "triton", "triton-rocm", "tilelang", "tirx"]
 gpu_count = 1
 datasets = ["sparse-mla-prefill"]
 

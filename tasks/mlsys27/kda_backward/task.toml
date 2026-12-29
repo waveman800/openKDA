@@ -1,12 +1,13 @@
 name = "kda_backward"
 pack = "mlsys27"
 definition = "kda_backward_k128_v128_bf16"
-languages = ["cute", "cuda", "triton", "tilelang", "tirx"]
+languages = ["cute", "cuda", "hip", "triton", "triton-rocm", "tilelang", "tirx"]
 gpu_count = 1
 datasets = []
 
 [runtime]
 default = "kda"
+triton-rocm = "kda:rocm"
 tilelang = "kda:tilelang"
 tirx = "kda:tirx"
 

@@ -16,7 +16,9 @@ sides screen cards identically.
 from __future__ import annotations
 
 import fcntl
+import json
 import os
+import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -62,28 +64,69 @@ def parse_gpu_indices(value: str) -> tuple[int, ...]:
     return normalize_gpu_indices(part.strip() for part in parts) or ()
 
 
-def foreign_pids(gpu_index, container_id: str | None = None) -> list[int]:
-    """Compute PIDs on the card, excluding our own job container.
-
-    ``container_id`` (when given) drops PIDs whose cgroup names that container, so
-    a job never counts itself as interference. Fails open (returns ``[]``) without
-    NVML so GPU-less hosts (tests/CI) still run — with no interference guard.
-    """
-    global _nvml_warned
+def _nvml_foreign_pids(gpu_index) -> list[int] | None:
+    """Compute PIDs on an NVIDIA card, or ``None`` when NVML is unavailable."""
     try:
         import pynvml
 
         pynvml.nvmlInit()
         try:
             handle = pynvml.nvmlDeviceGetHandleByIndex(int(gpu_index))
-            pids = [p.pid for p in pynvml.nvmlDeviceGetComputeRunningProcesses(handle)]
+            return [p.pid for p in pynvml.nvmlDeviceGetComputeRunningProcesses(handle)]
         finally:
             pynvml.nvmlShutdown()
-    except Exception:  # noqa: BLE001 - NVML is optional on CPU-only hosts.
+    except ImportError:
+        return None
+    except Exception:  # noqa: BLE001 - NVML probe failures fall through to amd-smi.
+        return None
+
+
+def _amd_foreign_pids(gpu_index) -> list[int] | None:
+    """Compute PIDs on an AMD card via ``amd-smi``, or ``None`` when unavailable."""
+    try:
+        done = subprocess.run(
+            ["amd-smi", "process", "list", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode != 0:
+        return None
+    try:
+        report = json.loads(done.stdout)
+    except json.JSONDecodeError:
+        return None
+    # amd-smi process JSON: {"gpu_data": [{"processes": [{"pid": ..., "gpu": N}]}]}.
+    pids = []
+    for entry in report.get("gpu_data") or report.get("gpu") or []:
+        if str(entry.get("gpu", gpu_index)) == str(gpu_index):
+            pids.extend(
+                int(p["pid"]) for p in entry.get("processes", []) if "pid" in p
+            )
+    return pids
+
+
+def foreign_pids(gpu_index, container_id: str | None = None) -> list[int]:
+    """Compute PIDs on the card, excluding our own job container.
+
+    ``container_id`` (when given) drops PIDs whose cgroup names that container, so
+    a job never counts itself as interference. Fails open (returns ``[]``) without
+    a vendor probe so GPU-less hosts (tests/CI) still run — with no interference
+    guard.
+    """
+    global _nvml_warned
+    pids = _nvml_foreign_pids(gpu_index)
+    if pids is None:
+        pids = _amd_foreign_pids(gpu_index)
+    if pids is None:
         if not _nvml_warned:
             _nvml_warned = True
             sys.stderr.write(
-                "kda: NVML probe unavailable; foreign-process detection disabled\n"
+                "kda: GPU process probe (NVML/amd-smi) unavailable; "
+                "foreign-process detection disabled\n"
             )
         return []
 

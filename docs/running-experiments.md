@@ -51,6 +51,24 @@ users (`RmProfilingAdminOnly=0`). Ask your administrator to check the
 driver setting. Rootful `gpu-run` jobs use `SYS_ADMIN` for profiling.
 Use trusted images and agents with that daemon.
 
+## Host check for the judge's fence
+
+The judge runs a candidate next to its harness, so the candidate worker
+confines itself with [Landlock](../src/kda/harness/fence.py) before any
+of the candidate's code runs. It needs ABI 2, which is Linux 5.19 or
+newer: a kernel below that cannot fence, and the judge refuses to start
+a candidate rather than run it unfenced. Hosts that only wrap an
+older kernel, such as containers on a 5.15 host, are affected too.
+
+```sh
+docker run --rm --runtime runc --network none kda python -c \
+  'import ctypes; l=ctypes.CDLL(None); l.syscall.restype=ctypes.c_long; \
+   print("Landlock ABI", l.syscall(444, None, ctypes.c_size_t(0), 1))'
+```
+
+The answer must be 2 or higher. On a lower kernel the test suite skips
+the fenced cases (`pytest -rs` names the reason).
+
 ## Run a flow by hand
 
 Use a fresh cell staged for the desired workflow and accounts. For

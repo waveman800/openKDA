@@ -1,12 +1,13 @@
 name = "gdn_prefill"
 pack = "mlsys26"
 definition = "gdn_prefill_qk4_v8_d128_k_last"
-languages = ["cute", "cuda", "triton", "tilelang", "tirx"]
+languages = ["cute", "cuda", "hip", "triton", "triton-rocm", "tilelang", "tirx"]
 gpu_count = 1
 datasets = []
 
 [runtime]
 default = "kda"
+triton-rocm = "kda:rocm"
 tilelang = "kda:tilelang"
 tirx = "kda:tirx"
 

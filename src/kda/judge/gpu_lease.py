@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -119,18 +120,53 @@ def visible_gpu_indices(*, cuda_python: Path | None = None) -> list[int]:
 
 
 def gpu_uuids(gpus) -> list[str]:
-    """The UUIDs of the cards at these NVML indices."""
-    import pynvml
+    """The UUIDs of the cards at these vendor indices.
 
-    pynvml.nvmlInit()
+    NVML answers NVIDIA UUIDs; on ROCm the UUIDs come from ``amd-smi``'s
+    static table, and a silent CLI raises rather than leasing unnamed cards.
+    """
     try:
-        ids = [
-            pynvml.nvmlDeviceGetUUID(pynvml.nvmlDeviceGetHandleByIndex(gpu))
-            for gpu in gpus
-        ]
-    finally:
-        pynvml.nvmlShutdown()
-    return [value.decode() if isinstance(value, bytes) else value for value in ids]
+        import pynvml
+
+        pynvml.nvmlInit()
+        try:
+            ids = [
+                pynvml.nvmlDeviceGetUUID(pynvml.nvmlDeviceGetHandleByIndex(gpu))
+                for gpu in gpus
+            ]
+        finally:
+            pynvml.nvmlShutdown()
+        return [value.decode() if isinstance(value, bytes) else value for value in ids]
+    except ImportError:
+        if shutil.which("amd-smi") is None:
+            raise
+        return _amd_gpu_uuids(gpus)
+
+
+def _amd_gpu_uuids(gpus) -> list[str]:
+    done = subprocess.run(
+        ["amd-smi", "static", "--json"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise NoGpuAvailable(f"amd-smi cannot identify the leased cards ({done.returncode})")
+    try:
+        report = json.loads(done.stdout)
+    except json.JSONDecodeError as exc:
+        raise NoGpuAvailable(f"amd-smi output is not JSON: {exc}") from exc
+    entries = report.get("gpu_data") or report.get("gpu") or []
+    by_index = {str(entry.get("gpu", i)): entry for i, entry in enumerate(entries)}
+    uuids = []
+    for gpu in gpus:
+        entry = by_index.get(str(gpu), {})
+        uuid = entry.get("uuid")
+        if not uuid:
+            raise NoGpuAvailable(f"amd-smi reports no UUID for GPU {gpu}")
+        uuids.append(str(uuid))
+    return uuids
 
 
 def cuda_visible_devices(gpus) -> str:

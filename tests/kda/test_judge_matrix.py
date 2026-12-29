@@ -67,19 +67,25 @@ def test_run_judges_each_baseline_and_compare_flags_drift(tmp_path, monkeypatch)
     assert sorted(summary) == [
         "gdn_prefill-cuda",
         "gdn_prefill-cute",
+        "gdn_prefill-hip",
         "gdn_prefill-tilelang",
         "gdn_prefill-tirx",
         "gdn_prefill-triton",
+        "gdn_prefill-triton-rocm",
         "kda_forward-cuda",
         "kda_forward-cuda-correct-reference",
         "kda_forward-cute",
         "kda_forward-cute-correct-reference",
+        "kda_forward-hip",
+        "kda_forward-hip-correct-reference",
         "kda_forward-tilelang",
         "kda_forward-tilelang-correct-reference",
         "kda_forward-tirx",
         "kda_forward-tirx-correct-reference",
         "kda_forward-triton",
         "kda_forward-triton-correct-reference",
+        "kda_forward-triton-rocm",
+        "kda_forward-triton-rocm-correct-reference",
     ]
     for name in tasks:
         assert summary[f"{name}-tirx"]["image"] == "kda:tirx"

@@ -595,7 +595,7 @@ def test_stage_cells_supports_kcoral_and_slurm_backends(stage_cells, tmp_path):
                 "--skills",
                 "",
                 "--gpu",
-                "gb300",
+                "mi355x",
             ]
         )
         == 0
@@ -605,11 +605,11 @@ def test_stage_cells_supports_kcoral_and_slurm_backends(stage_cells, tmp_path):
     assert sl_env["BACKEND"] == "slurm"
     assert sl_env["GPU"] == ""
     assert sl_env["SLURM_CONFIG"] == str(slurm_cfg.resolve())
-    # Neither remote backend can lock SM clocks, so their workspaces do not offer it.
+    # Neither remote backend can lock device clocks, so their workspaces do not offer it.
     for cell in (kc_cell, sl_cell):
         agents_md = (cell / "repo/AGENTS.md").read_text()
         assert "[--lock-clock MHZ]" not in agents_md
-        assert "This backend cannot lock SM clocks" in agents_md
+        assert "This backend cannot lock device clocks" in agents_md
         assert not subprocess.check_output(
             ["git", "-C", str(cell / "repo"), "status", "--porcelain"], text=True
         )
@@ -618,7 +618,7 @@ def test_stage_cells_supports_kcoral_and_slurm_backends(stage_cells, tmp_path):
         (
             sl_cell,
             (
-                "NVIDIA GB300 (compute capability 10.3; build for sm_103a). Their hosts are aarch64: build programs that"
+                "AMD MI355X (compute capability gfx950; build for gfx950). Their hosts are aarch64: build programs that"
                 " run there inside the job, not in this container"
             ),
         ),

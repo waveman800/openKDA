@@ -34,6 +34,8 @@ import tarfile
 from collections.abc import Iterator
 from pathlib import Path
 
+from .. import gpu_probe
+
 WORK_TOKEN = "__KDA_KCORAL_WORKSPACE__"
 RESOURCES_TOKEN = "__KDA_KCORAL_RESOURCES__"
 PYTHON_TOKEN = "__KDA_KCORAL_PYTHON__"
@@ -224,44 +226,7 @@ def _capture_provenance(env: dict[str, str]) -> dict[str, str]:
 
     visible = env.get("CUDA_VISIBLE_DEVICES", "").strip()
     first_gpu = visible.split(",")[0].strip() if visible else ""
-    smi_cmds: list[list[str]] = []
-    if first_gpu:
-        smi_cmds.append(
-            [
-                "nvidia-smi",
-                "-i",
-                first_gpu,
-                "--query-gpu=name,driver_version",
-                "--format=csv,noheader",
-            ]
-        )
-    smi_cmds.append(
-        [
-            "nvidia-smi",
-            "--query-gpu=name,driver_version",
-            "--format=csv,noheader",
-        ]
-    )
-    for cmd in smi_cmds:
-        try:
-            proc = subprocess.run(
-                cmd,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        if proc.returncode == 0 and proc.stdout.strip():
-            line = proc.stdout.strip().splitlines()[0]
-            parts = [part.strip() for part in line.split(",", 1)]
-            if parts and parts[0]:
-                gpu_model = parts[0]
-            if len(parts) > 1 and parts[1]:
-                driver_version = parts[1]
-            break
+    gpu_model, driver_version = gpu_probe.gpu_identity(first_gpu or None)
 
     try:
         nvcc = subprocess.run(

@@ -92,6 +92,9 @@ def choose_device(device_setting: str) -> torch.device:
         torch.cuda.set_device(device)
         return device
 
+    if torch.version.hip:
+        return _choose_rocm_device()
+
     rows = (
         subprocess.check_output(
             [
@@ -126,6 +129,40 @@ def choose_device(device_setting: str) -> torch.device:
         candidates.append((int(mem_s), int(util_s), int(idx_s), local))
     mem, util, idx, local = min(candidates)
     local_idx = visible_ids.index(local) if visible_ids is not None else idx
+    device = torch.device(f"cuda:{local_idx}")
+    torch.cuda.set_device(device)
+    print(f"selected GPU cuda:{idx} (memory_used={mem} MiB, util={util}%)")
+    return device
+
+
+def _choose_rocm_device() -> torch.device:
+    """Pick the freest ROCm card via amd-smi; the audit fields mirror the CUDA path."""
+    try:
+        report = json.loads(
+            subprocess.check_output(["amd-smi", "metric", "--json"], text=True, timeout=30)
+        )
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+        report = {}
+    entries = report.get("gpu_data") or report.get("gpu") or []
+    candidates = []
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
+    visible_ids = (
+        [token.strip() for token in visible.split(",") if token.strip()] if visible else None
+    )
+    for i, entry in enumerate(entries):
+        idx = str(entry.get("gpu", i))
+        if visible_ids is not None and idx not in visible_ids:
+            continue
+        mem_block = entry.get("mem", {}) if isinstance(entry.get("mem"), dict) else {}
+        used_mb = int(mem_block.get("used", 0) or 0)
+        util = int(entry.get("gpu_util", 0) or 0)
+        candidates.append((used_mb, util, int(idx)))
+    if not candidates:
+        device = torch.device("cuda:0")
+        torch.cuda.set_device(device)
+        return device
+    mem, util, idx = min(candidates)
+    local_idx = visible_ids.index(str(idx)) if visible_ids is not None else idx
     device = torch.device(f"cuda:{local_idx}")
     torch.cuda.set_device(device)
     print(f"selected GPU cuda:{idx} (memory_used={mem} MiB, util={util}%)")
@@ -510,6 +547,70 @@ def _nvml_device_environment(device: torch.device) -> dict:
         pynvml.nvmlShutdown()
 
 
+def _device_environment(device: torch.device) -> dict:
+    """Vendor-dispatching device capture: NVML on CUDA, ``amd-smi`` on ROCm."""
+    if getattr(torch.version, "hip", None):
+        return _amd_device_environment(device)
+    return _nvml_device_environment(device)
+
+
+def _amd_device_environment(device: torch.device) -> dict:
+    """Capture device identity and runtime state on ROCm for audit.
+
+    Uses ``amd-smi`` (no vendor Python binding is required). Fields mirror the
+    NVML capture where an equivalent exists; NVIDIA-only fields (ECC/MIG mode,
+    performance state) are recorded as ``"not_supported"`` rather than dropped,
+    so the audit schema stays identical across vendors.
+    """
+    token = _physical_device_token(device)
+    try:
+        result = subprocess.run(
+            ["amd-smi", "static", "-g", token, "--json"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        result = None
+    identity: dict = {}
+    if result is not None and result.returncode == 0:
+        try:
+            report = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            report = {}
+        gpu_table = report.get("gpu", []) or []
+        gpu = gpu_table[0] if gpu_table else {}
+        identity = {
+            "gpu_uuid": gpu.get("uuid", "unavailable"),
+            "amd_gpu_name": gpu.get("name", "unavailable"),
+            "pci_bus_id": gpu.get("pci_bus", "unavailable"),
+            "driver_version": gpu.get("driver_version", "unavailable"),
+            "vbios_version": gpu.get("vbios_version", "unavailable"),
+        }
+    else:
+        identity = {
+            "gpu_uuid": "unavailable",
+            "amd_gpu_name": "unavailable",
+            "driver_version": "unavailable",
+            "pci_bus_id": "unavailable",
+        }
+    identity.update(
+        {
+            "power_limit_mw": "not_supported",
+            "max_sm_clock_mhz": "not_supported",
+            "max_memory_clock_mhz": "not_supported",
+            "current_sm_clock_mhz": "not_supported",
+            "current_memory_clock_mhz": "not_supported",
+            "performance_state": "not_supported",
+            "compute_mode": "not_supported",
+            "ecc_mode_current_pending": "not_supported",
+            "mig_mode_current_pending": "not_supported",
+        }
+    )
+    return identity
+
+
 def _cute_dsl_version() -> str:
     """The pinned CuTe-DSL (``nvidia-cutlass-dsl``) version.
 
@@ -570,7 +671,7 @@ def capture_environment(device: torch.device) -> dict:
             )
         },
     }
-    env.update(_nvml_device_environment(device))
+    env.update(_device_environment(device))
     # Recorded, not required: only a task built on CuTe-DSL needs it, like the BMM manifest.
     unattested = [
         key

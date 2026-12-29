@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import bisect
+import ctypes
 import gc
 import importlib
 import importlib.util
@@ -2389,6 +2390,17 @@ def test_stage0_suppresses_syntax_warning_flood(tmp_path: Path) -> None:
     validate_python_syntax(tmp_path, ["solution/warn.py"])
 
 
+def _landlock_abi() -> int:
+    """This kernel's Landlock ABI, or a negative errno when it has none."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    return libc.syscall(444, None, ctypes.c_size_t(0), 1)
+
+
+@pytest.mark.skipif(
+    _landlock_abi() < 2,
+    reason="a spawned worker confines itself; the fence needs Landlock ABI 2",
+)
 def test_real_worker_respawn_warms_lazy_jit_and_catches_forks(
     monkeypatch, tmp_path: Path
 ) -> None:

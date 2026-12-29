@@ -9,10 +9,14 @@ requires-python = ">=3.12"
 dependencies = [
     "docker>=7.1.0",
     "huggingface-hub>=0.34",
-    "nvidia-ml-py>=13.610.43",
 ]
 
 [project.optional-dependencies]
+# Vendor stacks: the launcher installs the extra matching the --gpu vendor.
+nvidia = ["nvidia-ml-py>=13.610.43"]
+# amd-smi ships with ROCm; no PyPI binding is required on an Instinct host,
+# the amd probes fall back to the CLI when the binding is absent.
+amd = []
 kcoral = [
     "kcoral @ git+https://github.com/mlc-ai/kcoral.git@dfcf30cce88d20d83ca892448722dd5fe1ab6f65",
 ]

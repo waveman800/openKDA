@@ -45,6 +45,25 @@ _CUDA = LanguageProfile(
     ),
 )
 
+_HIP = LanguageProfile(
+    name="hip",
+    title="HIP C++",
+    objective="HIP C++",
+    authoring_scope=(
+        "You may use standard\n"
+        "  HIP C++ and ROCm headers and templates, but all core logic must be written\n"
+        "  by you inside this repository."
+    ),
+    language_rule=(
+        "- The kernel must be developed entirely in HIP C++ compiled with `hipcc`\n"
+        "  (e.g. through `torch.utils.cpp_extension` with the HIP language or the\n"
+        "  `--offload-arch` named in AGENTS.md); inline GCN/handler asm is allowed.\n"
+        "  Other kernel-authoring languages such as Triton or CuTe-DSL are not\n"
+        "  allowed: every GPU kernel that runs must be HIP C++ written by you.\n"
+        "  Do not call rocBLAS/MIOpen/Composable Kernel library kernels or the baseline."
+    ),
+)
+
 _TRITON = LanguageProfile(
     name="triton",
     title="Triton",
@@ -55,6 +74,20 @@ _TRITON = LanguageProfile(
         "  allocate outputs, select launch configurations and dispatch kernels.\n"
         "  Do not copy or call library kernels or the baseline. Compile and tune before\n"
         "  graph capture, and keep timed calls free of compilation and autotuning."
+    ),
+)
+
+_TRITON_ROCM = LanguageProfile(
+    name="triton-rocm",
+    title="Triton (ROCm)",
+    objective="Triton (ROCm)",
+    authoring_scope="Write your Triton kernels and Python launch code in this repository.",
+    language_rule=(
+        "- Implement all GPU computation in your own `@triton.jit` kernels running on\n"
+        "  the ROCm backend. Python may allocate outputs, select launch configurations\n"
+        "  and dispatch kernels. Do not copy or call library kernels (no aiter,\n"
+        "  rocBLAS, MIOpen) or the baseline. Complete compilation and autotuning before\n"
+        "  timing; keep timed calls free of compilation and autotuning."
     ),
 )
 
@@ -107,7 +140,18 @@ Write the kernel in `solution/`.
 )
 
 LANGUAGES = MappingProxyType(
-    {lang.name: lang for lang in (_CUTE, _CUDA, _TRITON, _TILELANG, _TIRX)}
+    {
+        lang.name: lang
+        for lang in (
+            _CUTE,
+            _CUDA,
+            _HIP,
+            _TRITON,
+            _TRITON_ROCM,
+            _TILELANG,
+            _TIRX,
+        )
+    }
 )
 
 

@@ -30,6 +30,8 @@ import struct
 import subprocess
 import sys
 
+from .. import gpu_probe
+
 _CLONE_NEWNS = 0x00020000
 _CLONE_NEWUSER = 0x10000000
 _CLONE_NEWNET = 0x40000000
@@ -85,24 +87,32 @@ def visible_gpus():
         raw = os.environ.get(key, "").strip()
         if raw and raw.lower() not in ("none", "nodevfiles"):
             return [token.strip() for token in raw.split(",") if token.strip()]
-    listing = _probe("nvidia-smi", "--query-gpu=index", "--format=csv,noheader")
+    listing = gpu_probe.list_gpu_indices()
     return [line.strip() for line in listing.splitlines() if line.strip()]
 
 
 def query_provenance(gpus):
-    """GPU model, driver version and CUDA release seen inside the container."""
-    smi = _probe(
-        "nvidia-smi",
-        "--query-gpu=name,driver_version",
-        "--format=csv,noheader",
-        *(["-i", gpus[0]] if gpus else []),
-    )
-    model, _, driver = smi.partition("\n")[0].partition(",")
-    release = re.search(r"release\s+([0-9]+\.[0-9]+)", _probe("nvcc", "--version"))
+    """GPU model, driver version and the toolkit release seen inside the container."""
+    if gpu_probe.cli_vendor() == "nvidia":
+        smi = _probe(
+            "nvidia-smi",
+            "--query-gpu=name,driver_version",
+            "--format=csv,noheader",
+            *(["-i", gpus[0]] if gpus else []),
+        )
+        model, _, driver = smi.partition("\n")[0].partition(",")
+        release = re.search(r"release\s+([0-9]+\.[0-9]+)", _probe("nvcc", "--version"))
+        return {
+            "gpu_model": model.strip() or "unknown",
+            "driver_version": driver.strip() or "unknown",
+            "cuda_version": release.group(1) if release else "unknown",
+        }
+    model, driver = gpu_probe.gpu_identity(gpus[0] if gpus else None)
+    rocm = re.search(r"rocm-version.*?([0-9]+\.[0-9]+)", _probe("hipcc", "--version"))
     return {
-        "gpu_model": model.strip() or "unknown",
-        "driver_version": driver.strip() or "unknown",
-        "cuda_version": release.group(1) if release else "unknown",
+        "gpu_model": model,
+        "driver_version": driver,
+        "cuda_version": rocm.group(1) if rocm else "unknown",
     }
 
 

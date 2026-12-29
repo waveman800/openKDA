@@ -71,6 +71,7 @@ def _import_harness_with_fake_torch(monkeypatch, repo_root: Path):
         setattr(fake_torch, name, name)
     fake_torch.Tensor = type("Tensor", (), {})
     fake_torch.device = lambda s: s
+    fake_torch.version = types.SimpleNamespace(hip=None, cuda="13.0")
     fake_torch.cuda = types.SimpleNamespace(
         init=lambda: None,
         set_device=lambda d: None,

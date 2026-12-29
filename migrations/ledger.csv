@@ -1,0 +1,7 @@
+timestamp,task_id,level_reached,pass,failure_reason,next_action
+2026-12-29T02:33Z,p0-hardware-abstraction,L1,partial,host-python-3.10-missing-tomllib-and-kcoral-git-sync-blocked,run-full-suite-on-py312
+2026-12-29T02:20Z,p1-rocm-runtime,L1,pass,targeted-40-tests-green-on-h20-container,continue-probe-vendorization
+2026-12-29T02:34Z,p2-first-task,L3,partial,h20-hopper-cannot-run-blackwell-cutedsl-baselines,use-hopper-capable-task-for-validation
+2026-12-29T02:33Z,p2-first-task,L3,pass,score_topk_selector-6of6-pass-large-geomean-1.0052x,end-to-end-metrics-verified-on-h20
+2026-12-29T03:08Z,p1-5-full-regression,L1,pass,822-passed-167-skipped-0-failed-as-nonroot-in-h20-container,fence-and-cell-gates-now-documented
+2026-12-29T03:08Z,p1-5-fence-gate,L0,pass,landlock-abi1-skips-instead-of-fails-and-prerequisite-documented,require-kernel-5.19-or-newer-on-amd-host

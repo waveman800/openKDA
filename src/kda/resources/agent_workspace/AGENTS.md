@@ -36,10 +36,12 @@ This container has no GPU. Run GPU workloads through `gpu-run`:
   `bench_results/*.jsonl`) are placed in `.runs/jobs/<job_id>/out/` and never
   overwrite your source tree; `benchmark.csv` rows are appended atomically.
 - Default wall-clock limit is 15 minutes (exit code `124`); pass `--timeout 3600`
-  for full benchmarks (up to 4 hours). `--lock-clock MHZ` locks the job's SM
-  clock (exit code `4` if refused); `nvidia-smi -lgc` inside a job is refused.
+  for full benchmarks (up to 4 hours). `--lock-clock MHZ` locks the job's device
+  clock (exit code `4` if refused); changing clocks inside a job is refused.
 - Under Nsight Compute, invoke `ncu` inside `uv run`:
   `gpu-run -- uv run --no-sync ncu ... python ...`.
+- On AMD Instinct GPUs, profile with Omniperf the same way:
+  `gpu-run -- uv run --no-sync omniperf ... python ...`.
 
 ## Benchmark
 

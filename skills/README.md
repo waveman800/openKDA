@@ -1,18 +1,23 @@
 # Kernel skills
 
-KDA ships three skills. The [launcher](../launcher/README.md) reads the target
-worker model from `--gpu`, even when the controller has no GPU. Each cell gets
-one hardware skill and [`kernel-profiling`](kernel-profiling/SKILL.md).
+KDA ships hardware and profiling skills for NVIDIA and AMD Instinct workers.
+The [launcher](../launcher/README.md) reads the target worker model from
+`--gpu`, even when the controller has no GPU. Each cell gets one hardware skill
+and one profiling skill: [`kernel-profiling`](kernel-profiling/SKILL.md) on
+NVIDIA, [`amdgpu-profiling`](amdgpu-profiling/SKILL.md) on Instinct.
 
-| Worker model | Build target | Hardware skill |
-| --- | --- | --- |
-| `h100`, `h200` | `sm_90a` | [`sm90-hardware`](sm90-hardware/SKILL.md) |
-| `b200`, `gb200` | `sm_100a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
-| `b300`, `gb300` | `sm_103a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
+| Worker model | Vendor | Build target | Hardware skill |
+| --- | --- | --- | --- |
+| `h100`, `h200` | NVIDIA | `sm_90a` | [`sm90-hardware`](sm90-hardware/SKILL.md) |
+| `b200`, `gb200` | NVIDIA | `sm_100a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
+| `b300`, `gb300` | NVIDIA | `sm_103a` | [`sm100-hardware`](sm100-hardware/SKILL.md) |
+| `mi300x`, `mi325x` | AMD | `gfx942` | [`cdna3-hardware`](cdna3-hardware/SKILL.md) |
+| `mi350x`, `mi355x` | AMD | `gfx950` | [`cdna4-hardware`](cdna4-hardware/SKILL.md) |
 
 The [registry](../src/kda/skills.py) sets both the architecture in
 `repo/AGENTS.md` and the default skills. Choose a task and runtime built
-for that GPU. The built-in tasks target Blackwell.
+for that GPU. The built-in NVIDIA tasks target Blackwell; the AMD tasks
+(`tasks/openkda/`) target MI300-class Instinct GPUs.
 
 An explicit `--skills` list replaces the defaults. For example, use
 `--skills kernel-profiling` for profiling alone or `--skills ''` for no skills.

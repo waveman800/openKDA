@@ -1,12 +1,13 @@
 name = "dsa_attention"
 pack = "mlsys26"
 definition = "dsa_sparse_attention_h16_ckv512_kpe64_topk2048_ps64"
-languages = ["cute", "cuda", "triton", "tilelang", "tirx"]
+languages = ["cute", "cuda", "hip", "triton", "triton-rocm", "tilelang", "tirx"]
 gpu_count = 1
 datasets = []
 
 [runtime]
 default = "kda"
+triton-rocm = "kda:rocm"
 tilelang = "kda:tilelang"
 tirx = "kda:tirx"
 

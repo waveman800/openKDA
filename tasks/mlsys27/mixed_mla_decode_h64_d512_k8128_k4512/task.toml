@@ -1,7 +1,7 @@
 name = "mixed_mla_decode_h64_d512_k8128_k4512"
 pack = "mlsys27"
 definition = "mixed_mla_decode_h64_d512_k8128_k4512"
-languages = ["cute", "cuda", "triton", "tilelang", "tirx"]
+languages = ["cute", "cuda", "hip", "triton", "triton-rocm", "tilelang", "tirx"]
 gpu_count = 1
 datasets = ["mixed-mla-decode"]
 

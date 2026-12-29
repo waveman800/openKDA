@@ -14,6 +14,7 @@ from typing import NamedTuple
 
 
 class GpuTarget(NamedTuple):
+    vendor: str
     capability: str
     arch: str
     hardware_skill: str
@@ -21,21 +22,37 @@ class GpuTarget(NamedTuple):
 
 # --gpu describes the worker, which may be remote from the launcher.
 GPU_TARGETS = {
-    "h100": GpuTarget("9.0", "sm_90a", "sm90-hardware"),
-    "h200": GpuTarget("9.0", "sm_90a", "sm90-hardware"),
-    "b200": GpuTarget("10.0", "sm_100a", "sm100-hardware"),
-    "gb200": GpuTarget("10.0", "sm_100a", "sm100-hardware"),
-    "b300": GpuTarget("10.3", "sm_103a", "sm100-hardware"),
-    "gb300": GpuTarget("10.3", "sm_103a", "sm100-hardware"),
+    "h100": GpuTarget("nvidia", "9.0", "sm_90a", "sm90-hardware"),
+    "h200": GpuTarget("nvidia", "9.0", "sm_90a", "sm90-hardware"),
+    "b200": GpuTarget("nvidia", "10.0", "sm_100a", "sm100-hardware"),
+    "gb200": GpuTarget("nvidia", "10.0", "sm_100a", "sm100-hardware"),
+    "b300": GpuTarget("nvidia", "10.3", "sm_103a", "sm100-hardware"),
+    "gb300": GpuTarget("nvidia", "10.3", "sm_103a", "sm100-hardware"),
+    "mi300x": GpuTarget("amd", "gfx942", "gfx942", "cdna3-hardware"),
+    "mi325x": GpuTarget("amd", "gfx942", "gfx942", "cdna3-hardware"),
+    "mi350x": GpuTarget("amd", "gfx950", "gfx950", "cdna4-hardware"),
+    "mi355x": GpuTarget("amd", "gfx950", "gfx950", "cdna4-hardware"),
 }
 
 # Keys are directory names under skills/. Values go into the cell's AGENTS.md.
 SKILLS = {
     "sm90-hardware": "Check Hopper limits, warpgroup synchronization and instruction behavior.",
     "sm100-hardware": "Check Blackwell limits, memory layouts and synchronization contracts.",
+    "cdna3-hardware": (
+        "Check Instinct MI300 (gfx942/CDNA3) limits, MFMA wave64 scheduling, LDS/buffer "
+        "instruction behavior and XCD locality."
+    ),
+    "cdna4-hardware": (
+        "Check Instinct MI350 (gfx950/CDNA4) limits, MFMA/block-scale layouts, LDS usage "
+        "and XCD synchronization contracts."
+    ),
     "kernel-profiling": (
         "Plan the pipeline, measure the critical path and analyze Nsight Compute reports. "
         "Profile a separate probe because the benchmark already uses CUPTI."
+    ),
+    "amdgpu-profiling": (
+        "Plan the pipeline, measure the critical path and analyze Omniperf (rocprof) reports "
+        "on Instinct GPUs."
     ),
 }
 
@@ -47,7 +64,15 @@ _IGNORE = shutil.ignore_patterns(
 
 
 def default_skills(gpu: str) -> tuple[str, str]:
-    return GPU_TARGETS[gpu].hardware_skill, "kernel-profiling"
+    target = GPU_TARGETS[gpu]
+    if target.vendor == "amd":
+        return target.hardware_skill, "amdgpu-profiling"
+    return target.hardware_skill, "kernel-profiling"
+
+
+def vendor(gpu: str) -> str:
+    """The GPU's vendor: ``nvidia`` for the CUDA targets, ``amd`` for Instinct."""
+    return GPU_TARGETS[gpu].vendor
 
 
 def _usage(name: str) -> str:

@@ -129,6 +129,11 @@ def _mounts(argv: list[str]) -> list[tuple[str, str, str]]:
 
 @pytest.fixture
 def dedicated(tmp_path, monkeypatch):
+    # cellctl takes ``0:0`` as the sign of a rootless daemon, which maps container root onto
+    # this user. As root the stand-in daemon cannot tell the two apart, so this scenario needs
+    # a non-root caller.
+    if os.geteuid() == 0:
+        pytest.skip("the rootless dedicated-cell scenario needs a non-root caller")
     cell = _Cell(tmp_path, monkeypatch, "dedicated")
     try:
         cell.run = cell.control("start")

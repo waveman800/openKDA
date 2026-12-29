@@ -305,7 +305,8 @@ def test_native_run_waits_like_the_command(
     )
     assert gpu_run.main(["--", sys.executable, "-c", script]) == 7
     out, err = capsys.readouterr()
-    assert "on 0" in out
+    # On this host CUDA_VISIBLE_DEVICES resolves to the GPU's UUID.
+    assert "on GPU-" in out
     assert re.search(r"\[gpu-run\] j-\w+ submitted", err)
     assert re.search(r"\[gpu-run\] j-\w+ failed: exited 7 after", err)
     # Its time limit ends it, and says so.

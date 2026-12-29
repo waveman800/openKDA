@@ -594,12 +594,15 @@ default-groups = ["dev", "host", "wandb"]
 dependencies = [
     { name = "docker" },
     { name = "huggingface-hub" },
-    { name = "nvidia-ml-py" },
 ]
 
 [package.optional-dependencies]
+amd = []
 kcoral = [
     { name = "kcoral" },
+]
+nvidia = [
+    { name = "nvidia-ml-py" },
 ]
 
 [package.dev-dependencies]
@@ -622,9 +625,9 @@ requires-dist = [
     { name = "docker", specifier = ">=7.1.0" },
     { name = "huggingface-hub", specifier = ">=0.34" },
     { name = "kcoral", marker = "extra == 'kcoral'", git = "https://github.com/mlc-ai/kcoral.git?rev=dfcf30cce88d20d83ca892448722dd5fe1ab6f65" },
-    { name = "nvidia-ml-py", specifier = ">=13.610.43" },
+    { name = "nvidia-ml-py", marker = "extra == 'nvidia'", specifier = ">=13.610.43" },
 ]
-provides-extras = ["kcoral"]
+provides-extras = ["amd", "kcoral", "nvidia"]
 
 [package.metadata.requires-dev]
 dev = [

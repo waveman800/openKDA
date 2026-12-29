@@ -19,13 +19,16 @@ import pytest
 ROOT = Path(__file__).parents[2]
 
 
-def _landlock() -> bool:
+def _abi() -> int:
+    """This kernel's Landlock ABI, or a negative errno when it has none."""
     libc = ctypes.CDLL(None, use_errno=True)
     libc.syscall.restype = ctypes.c_long
-    return libc.syscall(444, None, ctypes.c_size_t(0), 1) >= 1
+    return libc.syscall(444, None, ctypes.c_size_t(0), 1)
 
 
-pytestmark = pytest.mark.skipif(not _landlock(), reason="no Landlock")
+# `fence.confine` refuses an ABI below 2: renames across directories, which every JIT cache
+# makes, would escape. Nothing here can be confined on such a kernel.
+pytestmark = pytest.mark.skipif(_abi() < 2, reason="the fence needs Landlock ABI 2")
 
 _PROBE = """
 import json, os, sys
@@ -207,12 +210,6 @@ def test_the_worker_never_runs_the_conductors_main_module(tmp_path: Path) -> Non
     )
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == "[1.0, 1.0]"
-
-
-def _abi() -> int:
-    libc = ctypes.CDLL(None, use_errno=True)
-    libc.syscall.restype = ctypes.c_long
-    return libc.syscall(444, None, ctypes.c_size_t(0), 1)
 
 
 _NESTED = """

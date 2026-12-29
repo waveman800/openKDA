@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import gpu_clocks, gpu_locks
+from .. import gpu_clocks, gpu_locks, gpu_probe
 from .executor import (
     DEFAULT_EXEC_HOOKS,
     AttemptOutcome,
@@ -140,25 +140,8 @@ class LocalGpuExecutor:
 
     @staticmethod
     def _query_gpu_smi(gpu: str) -> tuple[str, str]:
-        """``(model, driver version)`` of one card, ``"unknown"`` where nvidia-smi is silent."""
-        try:
-            out = subprocess.run(
-                [
-                    "nvidia-smi",
-                    "-i",
-                    gpu,
-                    "--query-gpu=name,driver_version",
-                    "--format=csv,noheader",
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=QUERY_TIMEOUT_S,
-            ).stdout
-        except (OSError, subprocess.SubprocessError):
-            out = ""
-        model, _, driver = out.partition("\n")[0].partition(",")
-        return model.strip() or "unknown", driver.strip() or "unknown"
+        """``(model, driver version)`` of one card, ``"unknown"`` where the vendor CLI is silent."""
+        return gpu_probe.gpu_identity(gpu)
 
     def _runtime_digest(self) -> str | None:
         raise NotImplementedError

@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import statistics
 import subprocess
 import sys
@@ -69,6 +70,25 @@ FIELDS = [
 
 
 def gpu_name() -> str:
+    if shutil.which("amd-smi") is not None:
+        try:
+            report = json.loads(
+                subprocess.run(
+                    ["amd-smi", "static", "--json"],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                ).stdout
+            )
+        except (ValueError, OSError):
+            return "unknown"
+        entries = report.get("gpu_data") or report.get("gpu") or []
+        if entries:
+            gpu = entries[0]
+            uuid = gpu.get("uuid") or "unknown"
+            model = gpu.get("name") or "unknown"
+            return f"{model}, {uuid}"
+        return "unknown"
     out = subprocess.run(
         ["nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader"],
         check=False,
