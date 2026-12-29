@@ -40,12 +40,16 @@ agent should never see. The judge checks these after the public suite and
 reports pass or fail. Tasks without private cases proceed to timing.
 
 **4 · Isolated timing.** Close the correctness worker, measure the live
-baseline, start a fresh candidate worker and measure the candidate with
-CUPTI. The judge probes the baseline again after the candidate. Both
+baseline, start a fresh candidate worker and measure the candidate with the
+vendor's timer: CUPTI on NVIDIA, a HIP event pair on AMD (ROCm has no CUPTI,
+and a wall-clock timer is refused). The judge probes the baseline again after
+the candidate. Both
 [timing modes](creating-tasks.md#timing-mode) check fresh and perturbed
 inputs. In graph mode the same captured graph must produce the correct
 answer after its input buffers change. In eager mode the judge calls `run`
-again. A failed replay or input check invalidates the score.
+again. A failed replay or input check invalidates the score. On ROCm a
+requested graph mode runs eagerly and the run records `timing_mode=eager`,
+because graph capture and its timer are CUDA-only.
 
 ## 2. Check each output
 

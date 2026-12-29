@@ -1,10 +1,11 @@
 # OpenKDA migrations — RSI 自我迭代任务规范
 
-OpenKDA 把 KDA（NVIDIA Blackwell）改造成 AMD Instinct 多后端的 Kernel Design
-Agent。改造本身走本仓库自己的 RSI（recursive self-improvement）闭环：每个迁移
-任务定义可验收的产物 → 迭代生成 → 独立验证（编译 / pytest / 任务精度 / 基线
-速度）→ 反馈修正 → ledger 记录。验证口径复用 `src/kda/judge` 的 ledger 与
-report 格式，硬件实测环节在 MI300X 环境上执行。
+OpenKDA 把 KDA（NVIDIA Blackwell）改造成 AMD 多后端的 Kernel Design Agent：
+Instinct（CDNA）与 Radeon / Ryzen AI Max（RDNA）。改造本身走本仓库自己的 RSI
+（recursive self-improvement）闭环：每个迁移任务定义可验收的产物 → 迭代生成 →
+独立验证（编译 / pytest / 任务精度 / 基线速度）→ 反馈修正 → ledger 记录。
+验证口径复用 `src/kda/judge` 的 ledger 与 report 格式；硬件实测环节在
+AIHT2027 课题1.1 指定的 Strix Halo（主）/ R9700（进阶）上执行。
 
 ## 闭环
 
@@ -23,10 +24,11 @@ report 格式，硬件实测环节在 MI300X 环境上执行。
 | 任务 | 层 | 内容 | 状态 |
 | --- | --- | --- | --- |
 | [p0-hardware-abstraction.md](p0-hardware-abstraction.md) | P0 | GPU targets / skills / languages / 监控抽象 | done |
-| [p1-rocm-runtime.md](p1-rocm-runtime.md) | P1 | ROCm 运行时、omniperf 技能实测化 | open |
+| [p1-rocm-runtime.md](p1-rocm-runtime.md) | P1 | ROCm 运行时、rocprof-compute 技能实测化 | open |
 | [p2-first-task.md](p2-first-task.md) | P2 | 首个 AMD 任务端到端（moe FP8 / gdn_prefill） | open |
 | [p3-full-portfolio.md](p3-full-portfolio.md) | P3 | 全任务移植 + engine 技能 ROCm 化 | open |
 | [p4-rsi-loop.md](p4-rsi-loop.md) | P4 | RSI 循环常态化（workflows 对接） | open |
+| [p5-aiht2027-track.md](p5-aiht2027-track.md) | P5 | 课题1.1 的目标硬件（Strix Halo / R9700）与交付口径 | open |
 
 ## 硬件依赖声明
 

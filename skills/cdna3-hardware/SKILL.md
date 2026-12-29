@@ -60,5 +60,6 @@ kernels' worth of LDS per CU (64 KiB), Infinity Fabric L2 (16 MiB per die pair,
   DeepSeek-style block-scale kernel.
 
 ## 5. Profiling
-- Profile with **omniperf** (rocprof v3) on a separate probe; the benchmark
-  harness does not use CUPTI on AMD. See `amdgpu-profiling` skill.
+- Profile with **ROCm Compute Profiler** (`rocprof-compute`, formerly omniperf)
+  on a separate probe; the benchmark harness does not use CUPTI on AMD. See the
+  `amdgpu-profiling` skill.

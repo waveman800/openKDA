@@ -30,5 +30,5 @@ organization relative to CDNA3.
 - Wave64 remains the MFMA default; re-check scheduling assumptions.
 
 ## 3. Profiling
-- Profile with **omniperf** (rocprof v3) on a separate probe. See the
-  `amdgpu-profiling` skill for recipes.
+- Profile with **ROCm Compute Profiler** (`rocprof-compute`, formerly omniperf)
+  on a separate probe. See the `amdgpu-profiling` skill for recipes.

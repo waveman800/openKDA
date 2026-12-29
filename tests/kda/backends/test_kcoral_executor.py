@@ -1686,6 +1686,19 @@ def test_kcoral_modules_introduce_zero_nonstandard_env_vars() -> None:
             assert var not in source, f"{mod.__name__} must not reference {var}"
 
 
+def test_the_uploaded_module_cannot_import_its_package() -> None:
+    """KCoral uploads this module as source, so a relative import fails on arrival."""
+    import ast
+
+    tree = ast.parse(Path(kcoral_worker.__file__).read_text(encoding="utf-8"))
+    relatives = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.level > 0
+    ]
+    assert not relatives, f"kcoral_worker has a relative import: {relatives}"
+
+
 def test_requests_queued_behind_an_unsandboxed_run_are_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

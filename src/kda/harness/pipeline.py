@@ -226,6 +226,9 @@ def run_layered_benchmark(
         raise ValueError(
             f"unknown timing mode {timing_mode!r}, expected cuda_graph or eager"
         )
+    # A task's default is a graph replay; ROCm has no such timer, so it scores
+    # eagerly and the printed mode says which one actually ran.
+    timing_mode = common.resolve_timing_mode(timing_mode)
     use_cuda_graph = timing_mode == "cuda_graph"
     torch = common.torch
     policy = size_policy if size_policy is not None else common._default_size_policy()
@@ -250,7 +253,7 @@ def run_layered_benchmark(
     print(f"device: {device}")
     print(f"environment: {common.capture_environment(device)}")
     print(f"warmup/iters/trials: {warmup}/{iters}/{trials}")
-    print(f"CUPTI timing mode: {timing_mode}")
+    print(f"timing mode: {timing_mode}")
     print()
 
     correctness_fn = baseline_fn if reference_fn is None else reference_fn

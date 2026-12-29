@@ -20,6 +20,8 @@ def test_registry_matches_the_bundled_skills():
             "sm100-hardware",
             "cdna3-hardware",
             "cdna4-hardware",
+            "rdna35-hardware",
+            "rdna4-hardware",
             "kernel-profiling",
             "amdgpu-profiling",
         }

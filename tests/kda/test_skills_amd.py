@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""AMD Instinct targets: hardware skills, vendor dispatch and language profiles."""
+"""AMD targets (Instinct CDNA and Radeon/Ryzen RDNA): skills, vendor dispatch, languages."""
 
 from pathlib import Path, PurePosixPath
 
@@ -61,3 +61,28 @@ def test_hip_and_triton_rocm_language_profiles() -> None:
     assert "aiter" in rocm_triton.language_rule
     # The NVIDIA-only profile stays untouched.
     assert get_language("tirx").title == "TIRx-lite"
+
+
+def test_aiht2027_targets_name_strix_halo_and_the_r9700() -> None:
+    """Track 1.1 fixes the hardware: Strix Halo primary, R9700 advanced."""
+    assert skills.vendor("strix-halo") == "amd"
+    assert skills.vendor("r9700") == "amd"
+    assert skills.GPU_TARGETS["strix-halo"].arch == "gfx1151"
+    assert skills.GPU_TARGETS["r9700"].arch == "gfx1201"
+    assert skills.default_skills("strix-halo") == ("rdna35-hardware", "amdgpu-profiling")
+    assert skills.default_skills("r9700") == ("rdna4-hardware", "amdgpu-profiling")
+
+
+def test_rdna_skills_are_bundled_and_mountable(tmp_path) -> None:
+    for name in ("rdna35-hardware", "rdna4-hardware"):
+        skill = ROOT / name
+        assert f"name: {name}\n" in (skill / "SKILL.md").read_text()
+        assert (skill / "reference/measured.md").is_file()
+    skills.snapshot_skills(ROOT, tmp_path, ("rdna35-hardware", "amdgpu-profiling"))
+    assert (tmp_path / "rdna35-hardware/reference/measured.md").is_file()
+    # RDNA and CDNA hardware skills are still one-per-cell.
+    with pytest.raises(ValueError, match="one hardware skill"):
+        skills.parse_skills("rdna35-hardware,rdna4-hardware")
+    with pytest.raises(ValueError, match="one hardware skill"):
+        skills.parse_skills("rdna35-hardware,cdna3-hardware")
+

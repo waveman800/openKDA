@@ -14,7 +14,7 @@ Python standard library. Handles:
 - Seeding ``$HOME`` with the JIT caches of a trusted prewarm request, and returning
   them from one. Nothing is kept on the server between requests.
 - Non-clobbering ``PYTHONPATH`` prepend and path placeholder substitution.
-- Hardware provenance capture (``nvidia-smi`` + ``nvcc``).
+- Hardware provenance capture (``nvidia-smi``/``amd-smi`` plus ``nvcc``/``hipcc``).
 - Diff-only output artifact collection into ``outputs/``.
 """
 
@@ -23,6 +23,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -33,8 +34,6 @@ import sys
 import tarfile
 from collections.abc import Iterator
 from pathlib import Path
-
-from .. import gpu_probe
 
 WORK_TOKEN = "__KDA_KCORAL_WORKSPACE__"
 RESOURCES_TOKEN = "__KDA_KCORAL_RESOURCES__"
@@ -49,6 +48,8 @@ _JUDGE_CACHE_ENV = (
     ("XDG_CACHE_HOME", ".cache"),
 )
 _NVCC_RELEASE_RE = re.compile(r"release\s+([0-9]+\.[0-9]+)")
+# hipcc prints "HIP version: 6.4.0-..." or a "ROCm version: 6.4.0" banner.
+_ROCM_VERSION_RE = re.compile(r"(?:HIP|ROCm)[- ]version\s*:?\s*([0-9]+\.[0-9]+)")
 _SECRET_NAME = re.compile(r"TOKEN|KEY|SECRET|PASSWORD|CREDENTIAL|JWT", re.IGNORECASE)
 
 SKIPPED_DIRS = frozenset(
@@ -219,6 +220,53 @@ def _restore_writable(root: Path) -> None:
                     pass
 
 
+def _run(argv: list[str], env: dict[str, str]) -> str:
+    try:
+        proc = subprocess.run(
+            argv,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return proc.stdout if proc.returncode == 0 else ""
+
+
+# This module is uploaded as source into a sandbox, so it cannot import the
+# package: these are the parts of :mod:`kda.backends.gpu_probe` it needs here.
+def _amd_static(gpu: str | None, env: dict[str, str]) -> list[dict]:
+    argv = ["amd-smi", "static", "--json"]
+    if gpu:
+        argv.extend(["-g", gpu])
+    raw = _run(argv, env).strip()
+    if not raw:
+        return []
+    try:
+        report = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    return report.get("gpu_data") or report.get("gpu") or []
+
+
+def _gpu_identity(gpu: str | None, env: dict[str, str]) -> tuple[str, str]:
+    """``(model, driver version)`` of one card, ``"unknown"`` where the CLI is silent."""
+    if shutil.which("amd-smi", path=env.get("PATH")) is not None:
+        entries = _amd_static(gpu, env)
+        entry = entries[0] if entries else {}
+        table = entry.get("gpu") if isinstance(entry.get("gpu"), dict) else entry
+        model = str(table.get("name") or table.get("vbios_version") or "").strip()
+        driver = str(table.get("driver_version") or "").strip()
+        return model or "unknown", driver or "unknown"
+    argv = ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]
+    if gpu:
+        argv.extend(["-i", gpu])
+    model, _, driver = _run(argv, env).strip().partition("\n")[0].partition(",")
+    return model.strip() or "unknown", driver.strip() or "unknown"
+
+
 def _capture_provenance(env: dict[str, str]) -> dict[str, str]:
     gpu_model = "unknown"
     driver_version = "unknown"
@@ -226,23 +274,16 @@ def _capture_provenance(env: dict[str, str]) -> dict[str, str]:
 
     visible = env.get("CUDA_VISIBLE_DEVICES", "").strip()
     first_gpu = visible.split(",")[0].strip() if visible else ""
-    gpu_model, driver_version = gpu_probe.gpu_identity(first_gpu or None)
+    gpu_model, driver_version = _gpu_identity(first_gpu or None, env)
 
-    try:
-        nvcc = subprocess.run(
-            ["nvcc", "--version"],
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-        if nvcc.returncode == 0:
-            match = _NVCC_RELEASE_RE.search(nvcc.stdout)
-            if match:
-                cuda_version = match.group(1)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    # ``cuda_version`` keeps its name for the audit schema: on AMD it carries ROCm.
+    if shutil.which("amd-smi", path=env.get("PATH")) is not None:
+        printed = _run(["hipcc", "--version"], env)
+        found = _ROCM_VERSION_RE.search(printed)
+    else:
+        found = _NVCC_RELEASE_RE.search(_run(["nvcc", "--version"], env))
+    if found:
+        cuda_version = found.group(1)
 
     return {
         "gpu_model": gpu_model,

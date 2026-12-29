@@ -841,6 +841,19 @@ def test_no_ssh_word_is_too_long_for_csh(cluster: _Cluster, work: Path) -> None:
     assert max(len(word) for word in cluster.ssh_words) <= 1000
 
 
+def test_the_worker_source_cannot_import_its_package() -> None:
+    """The worker travels as ``python -c`` text, where ``from .. import x`` raises."""
+    import ast
+
+    tree = ast.parse(WORKER.read_text(encoding="utf-8"))
+    relatives = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.level > 0
+    ]
+    assert not relatives, f"slurm_worker has a relative import: {relatives}"
+
+
 def test_failed_start_is_an_executor_error(cluster: _Cluster, work: Path) -> None:
     cluster.srun_override = [
         "sh",

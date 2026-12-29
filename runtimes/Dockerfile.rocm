@@ -2,22 +2,29 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-# The AMD Instinct (ROCm) counterpart of runtimes/Dockerfile: HIP C++, Triton
-# (ROCm backend) and ROCm-PyTorch toolchains for OpenKDA cells. Build from the
+# The AMD (ROCm) counterpart of runtimes/Dockerfile: HIP C++, Triton (ROCm
+# backend) and ROCm-PyTorch toolchains for OpenKDA cells. Build from the
 # repository root:
 #
 #   docker build -f runtimes/Dockerfile.rocm -t kda:rocm \
-#     --build-arg ROCM_ARCH=gfx942 .
+#     --build-arg ROCM_ARCH=gfx1151 .
 #
-# ROCM_ARCH selects the worker fleet's arch: gfx942 (MI300X / MI325X) or
-# gfx950 (MI350 / MI355). The build box has no GPU, so the arch is explicit.
+# ROCM_ARCH selects the worker fleet's arch: gfx1151 (Ryzen AI Max / Strix Halo,
+# the primary AIHT2027 track-1.1 target), gfx1201 (Radeon AI PRO R9700, the
+# advanced target), or the Instinct parts gfx942 (MI300X / MI325X) and gfx950
+# (MI350 / MI355). The build box has no GPU, so the arch is explicit.
+#
+# gfx1151 and gfx1201 are RDNA: the CDNA image's components do not all support
+# them. Their base is AMD's Radeon/APU stack rather than rocm/dev-ubuntu, and
+# SGLang's own gfx1151 image is the reference for the wheel set. Pick the
+# matching base image digest on the real host before the first fleet use.
 #
 # NOTE (OpenKDA migration, migrations/p1-rocm-runtime.md): this image is a
 # skeleton pending an AMD host. The pinned base image digest, the ROCm release
 # and the PyTorch-Rocm wheel index must be finalized on real hardware before
 # first fleet use.
 ARG BASE_IMAGE=rocm/dev-ubuntu-24.04:7.x-devel
-ARG ROCM_ARCH=gfx942
+ARG ROCM_ARCH=gfx1151
 
 FROM ${BASE_IMAGE} AS toolchain
 
@@ -28,13 +35,14 @@ RUN apt-get update \
        ca-certificates curl git gnupg jq unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# ROCm packages ship in the base image (hipcc, rocprofiler, amd-smi, omniperf
-# via the ROCm Profiler); verify the codegen target exists without a GPU.
+# ROCm packages ship in the base image (hipcc, rocprofiler, amd-smi, and ROCm
+# Compute Profiler as rocprof-compute, formerly omniperf); verify the codegen
+# target exists without a GPU.
 ARG ROCM_ARCH
 RUN hipcc --version \
     && test -d "/opt/rocm/lib/llvm/amdgcdb" || true \
     && amd-smi version \
-    && omniperf --version
+    && (rocprof-compute --version || omniperf --version)
 
 # The AMD GPU environment installs the package on Python 3.12.
 RUN uv python install --install-dir /opt/uv-python --no-bin 3.12.13

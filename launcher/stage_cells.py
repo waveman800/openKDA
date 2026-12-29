@@ -29,6 +29,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from kda import gpu_probe
 from kda.backends import ExecutorConfigError, SlurmConfig
 from kda.gpu_locks import parse_gpu_indices
 from kda.skills import (
@@ -52,18 +53,9 @@ GRACE_S = 600
 
 
 def host_gpus() -> str:
-    """Every GPU index on this host (the broker and judge lease them), or "0" without nvidia-smi."""
-    try:
-        out = subprocess.run(
-            ["nvidia-smi", "--query-gpu=index", "--format=csv,noheader"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        ).stdout
-    except (OSError, subprocess.SubprocessError):
-        return "0"
-    found = [line.strip() for line in out.splitlines() if line.strip().isdigit()]
+    """Every GPU index on this host (the broker and judge lease them), or "0" with no CLI."""
+    listing = gpu_probe.list_gpu_indices()
+    found = [line.strip() for line in listing.splitlines() if line.strip().isdigit()]
     return ",".join(found) or "0"
 
 
@@ -167,6 +159,9 @@ def drop_clock_locking(cell: Path) -> None:
 # A remote backend's Grace Blackwell hosts are aarch64 while the agent container runs here: say where to build.
 _REMOTE_AARCH64 = ("gb200", "gb300", "mi355x")
 
+# Board names that read better than the lower-case --gpu key in AGENTS.md.
+_GPU_LABELS = {"strix-halo": "Strix Halo", "r9700": "R9700", "h20": "H20"}
+
 
 def state_gpu(cell: Path, gpu: str, backend: str = "docker") -> None:
     """repo/AGENTS.md names the GPU the cell's jobs run on, which a CUDA C++ build targets."""
@@ -177,9 +172,12 @@ def state_gpu(cell: Path, gpu: str, backend: str = "docker") -> None:
         raise SystemExit("stage_cells: AGENTS.md no longer has a '## GPU jobs' section")
     target = GPU_TARGETS[gpu]
     vendor_name = {"nvidia": "NVIDIA", "amd": "AMD"}[target.vendor]
+    label = _GPU_LABELS.get(gpu, gpu.upper())
+    # AMD names an ISA target, not a CUDA compute capability.
+    revision = "gfx target" if target.vendor == "amd" else "compute capability"
     where = (
-        f"{vendor_name} {gpu.upper()} "
-        f"(compute capability {target.capability}; build for {target.arch})"
+        f"{vendor_name} {label} "
+        f"({revision} {target.capability}; build for {target.arch})"
     )
     if backend in ("kcoral", "slurm") and gpu in _REMOTE_AARCH64:
         where += ". Their hosts are aarch64: build programs that run there inside the job, not in this container"

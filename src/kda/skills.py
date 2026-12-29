@@ -34,6 +34,9 @@ GPU_TARGETS = {
     "mi325x": GpuTarget("amd", "gfx942", "gfx942", "cdna3-hardware"),
     "mi350x": GpuTarget("amd", "gfx950", "gfx950", "cdna4-hardware"),
     "mi355x": GpuTarget("amd", "gfx950", "gfx950", "cdna4-hardware"),
+    # AIHT2027 track 1.1: the APU is the primary target, the workstation card the advanced one.
+    "strix-halo": GpuTarget("amd", "gfx1151", "gfx1151", "rdna35-hardware"),
+    "r9700": GpuTarget("amd", "gfx1201", "gfx1201", "rdna4-hardware"),
 }
 
 # Keys are directory names under skills/. Values go into the cell's AGENTS.md.
@@ -48,13 +51,21 @@ SKILLS = {
         "Check Instinct MI350 (gfx950/CDNA4) limits, MFMA/block-scale layouts, LDS usage "
         "and XCD synchronization contracts."
     ),
+    "rdna35-hardware": (
+        "Check Ryzen AI Max (gfx1151/RDNA3.5) limits, wave32 WMMA, 64 KiB LDS per CU, "
+        "unified LPDDR5X bandwidth and APU power budgets."
+    ),
+    "rdna4-hardware": (
+        "Check Radeon AI PRO R9700 (gfx1201/RDNA4) limits, wave32 WMMA and FP8 shapes, "
+        "128 KiB LDS per WGP and GDDR6 bandwidth."
+    ),
     "kernel-profiling": (
         "Plan the pipeline, measure the critical path and analyze Nsight Compute reports. "
         "Profile a separate probe because the benchmark already uses CUPTI."
     ),
     "amdgpu-profiling": (
-        "Plan the pipeline, measure the critical path and analyze Omniperf (rocprof) reports "
-        "on Instinct GPUs."
+        "Plan the pipeline, measure the critical path and analyze ROCm Compute Profiler "
+        "(rocprof) reports on AMD GPUs."
     ),
 }
 
@@ -73,7 +84,7 @@ def default_skills(gpu: str) -> tuple[str, str]:
 
 
 def vendor(gpu: str) -> str:
-    """The GPU's vendor: ``nvidia`` for the CUDA targets, ``amd`` for Instinct."""
+    """The GPU's vendor: ``nvidia`` for the CUDA targets, ``amd`` for Instinct and Radeon."""
     return GPU_TARGETS[gpu].vendor
 
 

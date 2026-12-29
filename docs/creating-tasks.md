@@ -126,9 +126,10 @@ With prewarming enabled, it also handles `--prewarm` without a candidate.
 ### Timing mode
 
 The judge measures the baseline and candidate with the same timing mode
-on the same GPU.
+on the same GPU, using that vendor's timer: CUPTI on NVIDIA, a HIP event
+pair on AMD. Both record `cold` L2 by flushing the cache between calls.
 
-| Mode | Script | Trace | What CUPTI measures |
+| Mode | Script | Trace | What the timer measures |
 | --- | --- | --- | --- |
 | CUDA Graph (default) | `timing_mode="cuda_graph"` | `"timing": {"mode": "cuda_graph"}` | Replay of GPU work captured from `run` |
 | Eager | `timing_mode="eager"` | `"timing": {"mode": "eager"}` | GPU activity from first to last operation, including dispatch gaps |
@@ -136,6 +137,12 @@ on the same GPU.
 Use eager timing with a module baseline when each call makes decisions
 based on GPU results. Pass known layout metadata to both implementations
 and keep input-dependent work in `run`.
+
+ROCm has no CUPTI. A `cuda_graph` request therefore runs eagerly there and
+the run records `timing_mode=eager` with `timer=hip-event`, so the two
+numbers in a comparison never come from different timers. The full
+protocol constants live in
+[`timer_protocol.py`](../src/kda/harness/timer_protocol.py).
 
 ### Scoring modes
 

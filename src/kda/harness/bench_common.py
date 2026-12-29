@@ -29,6 +29,9 @@ import torch
 
 from . import size_policy as _size_policy
 from .graph_rebind import rebind as _rebind
+from .timer_protocol import TIMER_PROTOCOL as _TIMER_PROTOCOL
+from .timer_protocol import is_rocm as _is_rocm_host
+from .timer_protocol import resolve_timing_mode as _resolve_timing_mode
 from .verify import (
     DEFAULT_MAX_REL_L2 as _MAX_REL_L2,
 )
@@ -70,10 +73,17 @@ def _deny_process_inspection() -> None:
         raise OSError(errno, "cannot protect the benchmark conductor process")
 
 
-TIMER_PROTOCOL = {
-    "required_cupti_major": 13,
-    "cold_l2_cache": True,
-}
+TIMER_PROTOCOL = _TIMER_PROTOCOL
+
+
+def _is_rocm() -> bool:
+    """Whether this interpreter is a ROCm build of PyTorch."""
+    return _is_rocm_host()
+
+
+def resolve_timing_mode(timing_mode: str) -> str:
+    """The timing mode this host can actually run; see :mod:`.timer_protocol`."""
+    return _resolve_timing_mode(timing_mode)
 
 
 def env_str(name: str, default: str) -> str:
@@ -461,6 +471,20 @@ def _nvcc_version() -> str:
     return " ".join(result.stdout.split())
 
 
+def _hipcc_version() -> str:
+    """The ROCm compiler's identity: the ROCm build number pins the codegen."""
+    try:
+        result = subprocess.run(
+            ["hipcc", "--version"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return f"unavailable:{type(exc).__name__}"
+    return " ".join(result.stdout.split())
+
+
 def _decode_nvml(value) -> str:
     return value.decode() if isinstance(value, bytes) else str(value)
 
@@ -637,15 +661,26 @@ def _cute_dsl_version() -> str:
 def capture_environment(device: torch.device) -> dict:
     """Capture the exact hardware and software identity used by a frozen trace."""
     props = torch.cuda.get_device_properties(device)
+    rocm = _is_rocm()
     env = {
         "gpu_name": props.name,
-        "compute_capability": f"{props.major}.{props.minor}",
+        # On ROCm the property is the gfx target (gfx1151), not a CUDA capability.
+        "compute_capability": (
+            str(props.gcnArchName).split(":", 1)[0]
+            if rocm
+            else f"{props.major}.{props.minor}"
+        ),
         "total_memory_bytes": props.total_memory,
         "multiprocessor_count": props.multi_processor_count,
-        "l2_cache_size_bytes": getattr(props, "L2_cache_size", "unavailable"),
-        "nvcc_version": _nvcc_version(),
+        # RDNA and CDNA call it the CU count; Blackwell reports L2 in bytes as well.
+        "l2_cache_size_bytes": getattr(
+            props, "L2_cache_size", getattr(props, "l2CacheSize", "unavailable")
+        ),
+        "nvcc_version": _hipcc_version() if rocm else _nvcc_version(),
         "cute_dsl_version": _cute_dsl_version(),
-        "torch_cuda_version": str(torch.version.cuda or ""),
+        "torch_cuda_version": str(
+            getattr(torch.version, "hip", None) if rocm else torch.version.cuda or ""
+        ),
         "torch_version": str(torch.__version__),
         "python_version": sys.version,
         "python_implementation": platform.python_implementation(),
@@ -654,7 +689,10 @@ def capture_environment(device: torch.device) -> dict:
         "python_packages_sha256": _python_packages_sha256(),
         "flashinfer_tree_sha256": _module_tree_sha256("flashinfer"),
         "flashinfer_identity": _flashinfer_identity(),
-        "cupti_python_version": _cupti_python_version(),
+        # The CUDA timer's identity; on ROCm the timer is HIP events, and the
+        # ROCm version plus the torch build already pin it.
+        "cupti_python_version": "not_supported" if rocm else _cupti_python_version(),
+        "timer": TIMER_PROTOCOL["rocm_timer"] if rocm else "cupti",
         "runtime_environment": {
             name: os.environ.get(name, "")
             for name in (
@@ -668,6 +706,11 @@ def capture_environment(device: torch.device) -> dict:
                 "TORCH_ALLOW_TF32_CUBLAS_OVERRIDE",
                 "CUDA_DEVICE_MAX_CONNECTIONS",
                 "PYTORCH_CUDA_ALLOC_CONF",
+                "HIP_VISIBLE_DEVICES",
+                "ROCR_VISIBLE_DEVICES",
+                "GPU_MAX_HW_QUEUES",
+                "PYTORCH_HIP_ALLOC_CONF",
+                "HSA_OVERRIDE_GFX_VERSION",
             )
         },
     }
@@ -678,6 +721,7 @@ def capture_environment(device: torch.device) -> dict:
         for key, value in env.items()
         if isinstance(value, str)
         and key != "cute_dsl_version"
+        and value not in {"not_supported"}
         and (
             value in {"missing", "unknown", "unavailable"}
             or value.startswith("unavailable:")
@@ -945,6 +989,60 @@ def _keep_card_busy(invoke) -> None:
             time.sleep(idle)
 
 
+def _require_hip_timer() -> str:
+    """Fail before anything can fall back to a wall-clock timer on ROCm.
+
+    ROCm has no CUPTI, so the timer is a HIP event pair around each call. It
+    still needs the device to be a HIP device and events to work, which is what
+    this checks; a host with no ROCm build of torch is rejected rather than
+    timed by ``perf_counter``.
+    """
+    if not _is_rocm():
+        raise RuntimeError(
+            "the HIP-event timer needs a ROCm build of PyTorch; "
+            "timer fallback is forbidden"
+        )
+    version = str(getattr(torch.version, "hip", "") or "")
+    if not version:
+        raise RuntimeError("cannot attest the ROCm version for the HIP-event timer")
+    if not hasattr(torch.cuda, "Event"):
+        raise RuntimeError("torch.cuda.Event is unavailable; timer fallback is forbidden")
+    return version
+
+
+def _rocm_times(fn, args, warmup: int, iters: int, aggregate):
+    """Per-iteration HIP event times in milliseconds, with a cold cache each call.
+
+    Closer to what CUPTI reports than a wall clock: events measure device time,
+    and a buffer far larger than any target part's last-level cache is written
+    before every timed call, so no iteration reads what the previous one left
+    resident. The flush itself is outside the event pair, and a device-wide
+    synchronize bounds each call the way a kernel-by-kernel readout would.
+    """
+    device = torch.cuda.current_device()
+    # A quarter of what is free, at least the protocol's floor and at most half:
+    # a 128 GiB APU flushes 32 GiB, a 32 GiB card flushes 8 GiB.
+    free, _total = torch.cuda.mem_get_info(device)
+    wanted = TIMER_PROTOCOL["rocm_flush_bytes"]
+    target = min(max(wanted, free // 4), free // 2) if free else wanted
+    flush = torch.empty(target, dtype=torch.uint8, device=device)
+    for _ in range(warmup):
+        fn(*args)
+    torch.cuda.synchronize(device)
+    times = []
+    for _ in range(iters):
+        flush.zero_()
+        torch.cuda.synchronize(device)
+        start = torch.cuda.Event(enable_timing=True)
+        end = torch.cuda.Event(enable_timing=True)
+        start.record()
+        fn(*args)
+        end.record()
+        end.synchronize()
+        times.append(float(start.elapsed_time(end)))
+    return aggregate(times)
+
+
 def time_fn(
     fn,
     args,
@@ -956,6 +1054,16 @@ def time_fn(
     aggregate=statistics.median,
     keep_busy=True,
 ):
+    if _is_rocm():
+        # ROCm has no CUDA graphs through this path and no CUPTI: always eager.
+        version = _require_hip_timer()
+        del version
+        if keep_busy:
+            _keep_card_busy(lambda: fn(*args))
+        times = _rocm_times(fn, args, warmup, iters, list)
+        if not times or any(not math.isfinite(value) or value <= 0 for value in times):
+            raise RuntimeError(f"HIP events returned invalid timings: {times!r}")
+        return aggregate(times), TIMER_PROTOCOL["rocm_timer"]
     del device  # Kept in the shared timing API; CUPTI selects the active CUDA device.
     _reset_persisting_l2_cache()
     _require_cupti()

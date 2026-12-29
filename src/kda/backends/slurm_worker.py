@@ -30,8 +30,6 @@ import struct
 import subprocess
 import sys
 
-from .. import gpu_probe
-
 _CLONE_NEWNS = 0x00020000
 _CLONE_NEWUSER = 0x10000000
 _CLONE_NEWNET = 0x40000000
@@ -81,19 +79,67 @@ def _probe(*argv):
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
+# This file travels as source code, so it cannot import the package: these are
+# the parts of :mod:`kda.backends.gpu_probe` the worker itself needs.
+def _amd_static(gpu=None):
+    argv = ["amd-smi", "static", "--json"]
+    if gpu:
+        argv.extend(["-g", gpu])
+    raw = _probe(*argv)
+    if not raw:
+        return []
+    try:
+        report = json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+    return report.get("gpu_data") or report.get("gpu") or []
+
+
+def _cli_vendor():
+    """The management CLI this container has: ``amd`` or ``nvidia``."""
+    return "amd" if shutil.which("amd-smi") is not None else "nvidia"
+
+
+def _list_gpu_indices():
+    """One GPU index per line, or ``""`` when the vendor CLI is silent."""
+    if _cli_vendor() == "amd":
+        return "\n".join(
+            str(entry.get("gpu", index)) for index, entry in enumerate(_amd_static())
+        )
+    return _probe("nvidia-smi", "--query-gpu=index", "--format=csv,noheader")
+
+
+def _gpu_identity(gpu=None):
+    """``(model, driver version)`` of one card, ``"unknown"`` where the CLI is silent."""
+    if _cli_vendor() == "amd":
+        entries = _amd_static(gpu)
+        entry = entries[0] if entries else {}
+        table = entry.get("gpu") if isinstance(entry.get("gpu"), dict) else entry
+        model = str(table.get("name") or table.get("vbios_version") or "").strip()
+        return model or "unknown", str(table.get("driver_version") or "").strip() or "unknown"
+    smi = _probe(
+        "nvidia-smi",
+        "--query-gpu=name,driver_version",
+        "--format=csv,noheader",
+        *(["-i", gpu] if gpu else []),
+    )
+    model, _, driver = smi.partition("\n")[0].partition(",")
+    return model.strip() or "unknown", driver.strip() or "unknown"
+
+
 def visible_gpus():
     """GPU tokens of this Slurm allocation."""
     for key in ("CUDA_VISIBLE_DEVICES", "SLURM_STEP_GPUS", "SLURM_JOB_GPUS"):
         raw = os.environ.get(key, "").strip()
         if raw and raw.lower() not in ("none", "nodevfiles"):
             return [token.strip() for token in raw.split(",") if token.strip()]
-    listing = gpu_probe.list_gpu_indices()
+    listing = _list_gpu_indices()
     return [line.strip() for line in listing.splitlines() if line.strip()]
 
 
 def query_provenance(gpus):
     """GPU model, driver version and the toolkit release seen inside the container."""
-    if gpu_probe.cli_vendor() == "nvidia":
+    if _cli_vendor() == "nvidia":
         smi = _probe(
             "nvidia-smi",
             "--query-gpu=name,driver_version",
@@ -107,7 +153,7 @@ def query_provenance(gpus):
             "driver_version": driver.strip() or "unknown",
             "cuda_version": release.group(1) if release else "unknown",
         }
-    model, driver = gpu_probe.gpu_identity(gpus[0] if gpus else None)
+    model, driver = _gpu_identity(gpus[0] if gpus else None)
     rocm = re.search(r"rocm-version.*?([0-9]+\.[0-9]+)", _probe("hipcc", "--version"))
     return {
         "gpu_model": model,

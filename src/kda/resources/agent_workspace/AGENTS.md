@@ -40,8 +40,9 @@ This container has no GPU. Run GPU workloads through `gpu-run`:
   clock (exit code `4` if refused); changing clocks inside a job is refused.
 - Under Nsight Compute, invoke `ncu` inside `uv run`:
   `gpu-run -- uv run --no-sync ncu ... python ...`.
-- On AMD Instinct GPUs, profile with Omniperf the same way:
-  `gpu-run -- uv run --no-sync omniperf ... python ...`.
+- On AMD GPUs (Instinct or Radeon), profile with ROCm Compute Profiler the same
+  way — `rocprof-compute` (formerly `omniperf`), plus `--experimental` on gfx12:
+  `gpu-run -- uv run --no-sync rocprof-compute ... python ...`.
 
 ## Benchmark
 

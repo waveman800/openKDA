@@ -45,13 +45,18 @@ then launch the agent and benchmark its kernels on a GPU.
 
 - **Agents** · Choose an [optimization workflow](workflows/README.md) and [hardware and profiling skills](skills/README.md).
 - **Serving engines** · [Engine workflows](engine/workflows/README.md) and [engine skills](engine/README.md) cover engine design, profiling, task contracts and pre-release checks.
-- **Languages** · All [eight built-in tasks](tasks/) support CUDA C++, CuTe DSL, Triton, TileLang and [TIRx](docs/blackwell-tirx.md).
+- **Languages** · All [eight built-in tasks](tasks/) support CUDA C++, CuTe DSL, Triton, TileLang and [TIRx](docs/blackwell-tirx.md), and on AMD HIP C++ and Triton (ROCm).
 - **Docker** · [`kda`](runtimes/Dockerfile) includes CUDA C++, CuTe DSL and Triton.
   [TileLang](runtimes/Dockerfile.tilelang) and [TIRx](runtimes/Dockerfile.tirx) have optional images.
-  For SGLang kernels, use [`kda:sglang`](runtimes/Dockerfile.sglang).
+  For SGLang kernels, use [`kda:sglang`](runtimes/Dockerfile.sglang). On AMD,
+  [`kda:rocm`](runtimes/Dockerfile.rocm) covers HIP C++ and Triton (ROCm); its
+  `ROCM_ARCH` defaults to `gfx1151`.
 - **GPUs** · The built-in tasks target NVIDIA B200, GB200, B300 and GB300.
   [Hopper skills](skills/README.md) cover H100, H200 and H20; `gdn_prefill` and
   `kda_forward` also score on Hopper, against a Hopper-capable baseline.
+  For [AIHT2027 track 1.1](https://modelscope.cn/active/AIHT2027) the AMD targets
+  are `--gpu strix-halo` (gfx1151, primary) and `--gpu r9700` (gfx1201, advanced),
+  with Instinct `mi300x` / `mi350x` still registered.
 - **[Execution backends](docs/backends.md)** · Docker, dedicated single-GPU containers,
   KCoral, Slurm and [native execution](docs/docker-free.md).
 

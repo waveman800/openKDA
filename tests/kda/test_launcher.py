@@ -127,10 +127,14 @@ def test_only_local_flows_can_be_staged(stage_cells, tmp_path):
     [
         ("h100", "sm_90a", "sm90-hardware"),
         ("h200", "sm_90a", "sm90-hardware"),
+        ("h20", "sm_90a", "sm90-hardware"),
         ("b200", "sm_100a", "sm100-hardware"),
         ("gb200", "sm_100a", "sm100-hardware"),
         ("b300", "sm_103a", "sm100-hardware"),
         ("gb300", "sm_103a", "sm100-hardware"),
+        # AIHT2027 track 1.1: the APU is primary, the R9700 the advanced target.
+        ("strix-halo", "gfx1151", "rdna35-hardware"),
+        ("r9700", "gfx1201", "rdna4-hardware"),
     ],
 )
 def test_gpu_selects_the_arch_and_two_local_skills(
@@ -143,7 +147,8 @@ def test_gpu_selects_the_arch_and_two_local_skills(
     )
     (cell,) = root.glob("score_topk_selector/*/*/s1")
     repo = cell / "repo"
-    names = [hardware, "kernel-profiling"]
+    names = list(skills.default_skills(gpu))
+    assert names[0] == hardware
     assert _env(cell)["SKILLS"] == ",".join(names)
     assert sorted(p.name for p in (root / ".skills").iterdir()) == sorted(names)
     agents = (repo / "AGENTS.md").read_text()
@@ -618,7 +623,7 @@ def test_stage_cells_supports_kcoral_and_slurm_backends(stage_cells, tmp_path):
         (
             sl_cell,
             (
-                "AMD MI355X (compute capability gfx950; build for gfx950). Their hosts are aarch64: build programs that"
+                "AMD MI355X (gfx target gfx950; build for gfx950). Their hosts are aarch64: build programs that"
                 " run there inside the job, not in this container"
             ),
         ),

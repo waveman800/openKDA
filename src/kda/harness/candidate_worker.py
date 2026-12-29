@@ -29,12 +29,22 @@ import torch.multiprocessing as torch_multiprocessing
 
 from kda.harness import fence
 from kda.harness.graph_rebind import rebind
+from kda.harness.timer_protocol import TIMER_PROTOCOL
 
 _CUPTI_ESTIMATION_CALLS = 6
 # As bench_common._keep_card_busy: a few warmup calls of a launch-bound kernel
 # do not take the card out of its idle state, so every timing first keeps it
 # busy with the timed call for at least this long.
 WARMUP_MIN_S = 0.1
+
+
+# Read once, at import: the conductor records the timer's name from this, and a
+# candidate that rebinds ``torch.version.hip`` later must not be able to relabel it.
+TIMER_NAME = (
+    TIMER_PROTOCOL["rocm_timer"]
+    if getattr(getattr(torch, "version", None), "hip", None)
+    else "cupti"
+)
 
 
 def keep_card_busy(invoke, sync, seconds, clock, sleep) -> None:
@@ -246,9 +256,35 @@ def _rebind_graph_args(
 
 
 class _TrustedTimer:
-    """Capture the CUPTI entrypoint before importing candidate-controlled code."""
+    """Capture the timer entrypoint before importing candidate-controlled code.
+
+    On CUDA that is FlashInfer's CUPTI timer. ROCm has no CUPTI, so there the
+    timer is a HIP event pair owned by this class, captured the same way: the
+    event type, synchronize and the flush buffer are all bound before candidate
+    code is imported, so rebinding ``torch.cuda.Event`` cannot reach the timer.
+    """
 
     def __init__(self, device: torch.device) -> None:
+        self._rocm = bool(getattr(torch.version, "hip", None))
+        self._sync = torch.cuda.synchronize
+        self._float = float
+        self._isfinite = math.isfinite
+        self._device = device
+        # Captured with their settings before candidate import, like the timer itself.
+        self._keep_card_busy = keep_card_busy
+        self._warmup_min_s = WARMUP_MIN_S
+        self._clock = time.perf_counter
+        self._sleep = time.sleep
+        if self._rocm:
+            self._event = torch.cuda.Event
+            # Allocated now, before any candidate code exists, and kept for the
+            # worker's lifetime: a flush buffer per call would itself be a cost.
+            free, _total = torch.cuda.mem_get_info(device)
+            wanted = TIMER_PROTOCOL["rocm_flush_bytes"]
+            flush_bytes = min(max(wanted, free // 4), free // 2) if free else wanted
+            self._flush = torch.empty(flush_bytes, dtype=torch.uint8, device=device)
+            return
+
         try:
             importlib.import_module("cupti.cupti")
         except (ImportError, OSError) as exc:
@@ -277,15 +313,6 @@ class _TrustedTimer:
             if hasattr(testing, name)
         }
         self._setattr = setattr
-        self._sync = torch.cuda.synchronize
-        # Captured with its settings before candidate import, like the timer itself.
-        self._keep_card_busy = keep_card_busy
-        self._warmup_min_s = WARMUP_MIN_S
-        self._clock = time.perf_counter
-        self._sleep = time.sleep
-        self._float = float
-        self._isfinite = math.isfinite
-        self._device = device
         try:
             self._reset_persisting_l2 = (
                 torch.cuda.cudart().cudaCtxResetPersistingL2Cache
@@ -294,11 +321,42 @@ class _TrustedTimer:
             self._reset_persisting_l2 = None
 
     def reset_persisting_l2(self) -> None:
+        if self._rocm:
+            # No persisting-L2 window on ROCm; the flush in measure() does its job.
+            return
         if self._reset_persisting_l2 is None:
             return
         result = self._reset_persisting_l2()
         if isinstance(result, int) and result != 0:
             raise RuntimeError(f"cudaCtxResetPersistingL2Cache failed with {result}")
+
+    def _rocm_measure(self, invoke, warmup: int, iters: int):
+        """Event-timed calls with the cache flushed before each one.
+
+        Calls the same number of times CUPTI does (its estimation calls, then
+        warmup, then the instrumented iterations), so the worker's input
+        protocol is identical on both vendors.
+        """
+        sync, event, flush = self._sync, self._event, self._zero
+        total = _CUPTI_ESTIMATION_CALLS + warmup + iters
+        times = []
+        for index in range(total):
+            if index >= _CUPTI_ESTIMATION_CALLS + warmup:
+                flush()
+                sync(self._device)
+                start, end = event(enable_timing=True), event(enable_timing=True)
+                start.record()
+                invoke()
+                end.record()
+                end.synchronize()
+                times.append(self._float(start.elapsed_time(end)))
+            else:
+                invoke()
+        sync(self._device)
+        return times
+
+    def _zero(self) -> None:
+        self._flush.zero_()
 
     def measure(
         self,
@@ -318,6 +376,15 @@ class _TrustedTimer:
             self._keep_card_busy(
                 invoke, self._sync, self._warmup_min_s, self._clock, self._sleep
             )
+        if self._rocm:
+            if use_cuda_graph:
+                raise RuntimeError("the HIP-event timer does not time graph replays")
+            times = self._rocm_measure(invoke, warmup, iters)
+            if not times or any(
+                not self._isfinite(value) or value <= 0 for value in times
+            ):
+                raise RuntimeError(f"HIP events returned invalid timings: {times!r}")
+            return times
         try:
             for name in self._fallback_timers:
                 self._setattr(self._testing, name, reject_fallback)
@@ -1042,7 +1109,7 @@ class CandidateWorker:
             return (
                 # Include all work in an eager batch, including uneven dispatches.
                 statistics.fmean(values),
-                "cupti",
+                TIMER_NAME,
                 candidate_wall_ms,
                 output,
                 selected_context,
