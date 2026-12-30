@@ -1,120 +1,146 @@
-<h1 align="center">Kernel Design Agents (KDA)</h1>
+<h1 align="center">OpenKDA</h1>
 
 <p align="center">
-  <a href="https://nvlabs.github.io/kda/"><img height="24" alt="Website" src="https://img.shields.io/badge/Website-26734D?style=flat&amp;logo=nvidia&amp;logoColor=white"></a>
-  <a href="https://arxiv.org/abs/2612.38337"><img height="24" alt="KDA technical report on arXiv" src="https://img.shields.io/badge/Tech_Report-B31B1B?style=flat&amp;logo=arxiv&amp;logoColor=white"></a>
-  <a href="docs/README.md"><img height="24" alt="Docs" src="https://img.shields.io/badge/Docs-1966B5?style=flat&amp;logo=readthedocs&amp;logoColor=white"></a>
-  <a href="examples/custom_task_example/README.md"><img height="24" alt="Demo" src="https://img.shields.io/badge/Demo-6544B5?style=flat&amp;logo=asciinema&amp;logoColor=white"></a>
-  <a href="https://nvlabs.github.io/kda/blog/"><img height="24" alt="Blog" src="https://img.shields.io/badge/Blog-B55012?style=flat&amp;logo=rss&amp;logoColor=white"></a>
-  <a href="https://github.com/NVlabs/kda/tree/wishlist#submit"><img height="24" alt="Request a Kernel" src="https://img.shields.io/badge/Request_a_Kernel-24292F?style=flat&amp;logo=github&amp;logoColor=white"></a>
+  面向 AMD 的开源多后端 Kernel Design Agent
 </p>
 
-**KDA uses coding agents to optimize CUDA kernels for real workloads.**
-Each task defines the operator, workloads, baseline and accuracy targets.
-Agents optimize kernels in parallel on shared GPUs. An isolated judge
-checks each submission and measures its speedup over the baseline.
+**OpenKDA 用编码 agent 生成、验证并调优 AMD GPU 算子。** 每个任务定义算子、
+真实负载、基线实现与精度容忍度；agent 在共享 GPU 上并行优化，独立 judge 先校验
+正确性、再在同一张卡上测速，给出相对基线的加速比。
 
-![KDA profiles a serving engine, optimizes kernels in parallel with agent and judge feedback, then verifies the kernels in the engine.](docs/figures/method-overview.svg)
+本项目由 NVIDIA 的 [KDA（Kernel Design Agents）](https://github.com/NVlabs/kda)
+改造而来：把同一套"生成候选 → 正确性校验 → 目标卡测速 → 迭代"的闭环从 CUDA
+搬到 AMD，覆盖 Instinct（CDNA）与 Radeon / Ryzen AI Max（RDNA）两类硬件。
+CUDA 路径保持可用，两个后端并存。
 
-We recommend keeping [custom tasks](docs/creating-tasks.md) in a separate
-folder or repository. Pass the task path or use `--tasks-dir` to select
-tasks by name.
+![KDA 先剖析服务引擎，再由 agent 与 judge 反馈并行优化算子，最后回到引擎中验证。](docs/figures/method-overview.svg)
 
-For LLM serving, [engine to kernel](engine/workflows/engine_to_kernel/README.md)
-turns a deployment's bottlenecks into kernel tasks, and
-[kernel to engine](engine/workflows/kernel_to_engine/README.md) tests the
-optimized kernels on real requests.
+## 支持的硬件与语言
 
-**[Get started](docs/getting-started.md)** · Preview a Triton task on your CPU,
-then launch the agent and benchmark its kernels on a GPU.
+| 工作卡 | 厂商 | 编译目标 | 硬件技能 |
+| --- | --- | --- | --- |
+| `h100` / `h200` / `h20` | NVIDIA | `sm_90a` | [sm90-hardware](skills/sm90-hardware/SKILL.md) |
+| `b200` / `gb200` | NVIDIA | `sm_100a` | [sm100-hardware](skills/sm100-hardware/SKILL.md) |
+| `b300` / `gb300` | NVIDIA | `sm_103a` | [sm100-hardware](skills/sm100-hardware/SKILL.md) |
+| `strix-halo` | AMD | `gfx1151` | [rdna35-hardware](skills/rdna35-hardware/SKILL.md) |
+| `r9700` | AMD | `gfx1201` | [rdna4-hardware](skills/rdna4-hardware/SKILL.md) |
+| `mi300x` / `mi325x` | AMD | `gfx942` | [cdna3-hardware](skills/cdna3-hardware/SKILL.md) |
+| `mi350x` / `mi355x` | AMD | `gfx950` | [cdna4-hardware](skills/cdna4-hardware/SKILL.md) |
 
-## News
+`--gpu` 决定 `repo/AGENTS.md` 里写的编译目标与该次实验默认装载的两个技能：硬件
+技能加剖析技能，NVIDIA 用 [kernel-profiling](skills/kernel-profiling/SKILL.md)，
+AMD 用 [amdgpu-profiling](skills/amdgpu-profiling/SKILL.md)（ROCm Compute
+Profiler，即 `rocprof-compute`）。注册表见 [src/kda/skills.py](src/kda/skills.py)。
 
-- 📄 **December 2026** · [KDA: Kernel Design Agents](https://arxiv.org/abs/2612.38337) is available on arXiv. [BibTeX](https://arxiv.org/bibtex/2612.38337)
-- 🏆 **December 2026** · [Our entry](https://github.com/DongyunZou/muse-spark-h200-serving#contest-results)
-  won the **serving track** of the [Muse Spark Open Kernel Challenge](https://openkernelchallenge.dev/#leaderboard)
-  with KDA kernels, reaching **4.42× the throughput of stock SGLang** on eight H200 GPUs.
-- ⚡ **September 2026** · Our TIRx kernel for the
-  [Kimi Delta Attention forward pass](https://nvlabs.github.io/kda/blog/2026-09-27-kda-for-kda/)
-  reached a **2.96× geometric mean speedup over FlashKDA** on B300.
-- 🏅 **May 2026** · [HAN Lab Kernel Mafia](https://github.com/mit-han-lab/mlsys2026-flashinfer-contest#competition-results)
-  used KDA to place **first in MoE, second in DSA and third in GDN** across
-  the Full-Agent tracks of the [MLSys FlashInfer Kernel Contest](https://mlsys26.flashinfer.ai/).
+八个内置任务支持 CUDA C++、CuTe DSL、Triton、TileLang、[TIRx](docs/blackwell-tirx.md)，
+在 AMD 上支持 HIP C++ 与 Triton (ROCm)。
 
-## Running KDA
+## 比赛：AIHT2027 课题 1.1
 
-- **Agents** · Choose an [optimization workflow](workflows/README.md) and [hardware and profiling skills](skills/README.md).
-- **Serving engines** · [Engine workflows](engine/workflows/README.md) and [engine skills](engine/README.md) cover engine design, profiling, task contracts and pre-release checks.
-- **Languages** · All [eight built-in tasks](tasks/) support CUDA C++, CuTe DSL, Triton, TileLang and [TIRx](docs/blackwell-tirx.md), and on AMD HIP C++ and Triton (ROCm).
-- **Docker** · [`kda`](runtimes/Dockerfile) includes CUDA C++, CuTe DSL and Triton.
-  [TileLang](runtimes/Dockerfile.tilelang) and [TIRx](runtimes/Dockerfile.tirx) have optional images.
-  For SGLang kernels, use [`kda:sglang`](runtimes/Dockerfile.sglang). On AMD,
-  [`kda:rocm`](runtimes/Dockerfile.rocm) covers HIP C++ and Triton (ROCm); its
-  `ROCM_ARCH` defaults to `gfx1151`.
-- **GPUs** · The built-in tasks target NVIDIA B200, GB200, B300 and GB300.
-  [Hopper skills](skills/README.md) cover H100, H200 and H20; `gdn_prefill` and
-  `kda_forward` also score on Hopper, against a Hopper-capable baseline.
-  For [AIHT2027 track 1.1](https://modelscope.cn/active/AIHT2027) the AMD targets
-  are `--gpu strix-halo` (gfx1151, primary) and `--gpu r9700` (gfx1201, advanced),
-  with Instinct `mi300x` / `mi350x` still registered. The
-  [contest brief](docs/aiht2027-track-1.1.md) maps every track requirement to a
-  file in this repository.
-- **[Execution backends](docs/backends.md)** · Docker, dedicated single-GPU containers,
-  KCoral, Slurm and [native execution](docs/docker-free.md).
+本仓库参加[魔搭 AI 公开赛 2027](https://modelscope.cn/active/AIHT2027) 方向一
+「Infra 系统与异构算力」的**课题 1.1：面向 AMD 的开源多后端 Kernel Design Agent
+（OpenKDA）**，由 SGLang 社区出题，导师为 Kevin Mi 与 Yichi Zhang（RadixArk MTS，
+SGLang Maintainer）。完整中文说明、赛程细则与逐条验收对照见
+[docs/aiht2027-track-1.1.md](docs/aiht2027-track-1.1.md)，改造任务卡与验证记录见
+[migrations/](migrations/README.md)。
 
-## AIHT2027 track 1.1
+课题要解决的问题：KDA 生成、调优、验证 GPU 算子的能力只有 CUDA 版本公开。搬到
+AMD 需要重接一套与 CUDA 不同的编译与性能分析工具，让算子定义、真实负载和正确性
+测试跨平台复用，最终落在 Radeon 显卡与 Ryzen AI PC 上的 SGLang 推理。
 
-This repository is the entry for **track 1.1, Open Multi-Backend Kernel Design Agent
-for AMD (OpenKDA)** in direction one (Infra and heterogeneous compute) of the
-[ModelScope AI Open Contest 2027](https://modelscope.cn/active/AIHT2027), set by the
-SGLang community and mentored by Kevin Mi and Yichi Zhang (RadixArk, SGLang
-maintainers). The full brief, in Chinese, is
-[docs/aiht2027-track-1.1.md](docs/aiht2027-track-1.1.md); the task cards and
-verification rows live in [migrations/](migrations/README.md).
-
-The task: KDA generates, tunes and verifies GPU kernels, but the public project
-targets CUDA only. Moving that loop to AMD means rewiring the agent to a different
-compiler and profiler, keeping operator definitions, real workloads and correctness
-tests reusable across platforms, and landing on SGLang inference for Radeon cards
-and Ryzen AI PCs.
-
-| Stage | Date (Beijing) | What happens |
+| 阶段 | 时间（北京时间） | 内容 |
 | --- | --- | --- |
-| Registration | by 2027-01-10 18:00 | Pick the track and submit the team |
-| Build | until early March 2027 | Work with the mentors; submit code, demo, reproduction notes and results |
-| Track review | mid March 2027 | One Best Team per track advances |
-| Final | late March 2027 | The Best Teams present for the grand prize |
+| 报名 | 截至 2027-01-10 18:00 | 选定课题并提交团队信息 |
+| 立项与实战 | 截至 2027 年 3 月上旬 | 与 Mentor 推进，统一提交代码、demo、复现说明与实验结果 |
+| 课题评审 | 2027 年 3 月中旬 | 每个课题选出 1 支 Best Team 晋级 |
+| 总决赛 | 2027 年 3 月下旬 | 各课题 Best Team 同场答辩，角逐全场大奖 |
 
-Review is two-stage: Best Team within a track, then the grand prize across tracks.
-Teams are 1–3 people. Every entry must be open source on both ModelScope and GitHub
-with installation notes, tests and reproduction scripts; an irreproducible core
-experiment, leaked data or a rigged evaluation disqualifies the entry.
+评审分两阶：先在课题内评出 Best Team，再跨课题角逐全场大奖。1–3 人成队，支持
+单人出战。作品须同步开源到魔搭社区与 GitHub 并互附链接，提供安装说明、测试与
+复现脚本；核心实验无法复现、存在数据泄露或评测作弊的取消评奖资格。
 
-Track 1.1 fixes the operator and the hardware: **Strix Halo first, R9700 as the
-advanced check**. A team builds the loop "generate a candidate → check correctness →
-time it on the target card → iterate", runs one designated operator end to end as the
-first milestone, and gets an equal token budget so that cost is part of the
-experiment rather than an operational detail. Acceptance has four items: the
-generated kernel matches the reference numerically, reports an operator-level
-speedup, shows an SGLang end-to-end gain on Strix Halo, and stays within the token
-budget. Merging into SGLang is welcome but not required; everything is Apache-2.0.
+课题 1.1 固定算子与硬件：**Strix Halo 为主，R9700 为进阶**。要搭出"生成候选 →
+正确性测试 → 目标卡测速 → 迭代"的流程，先让一个指定算子跑通全流程，每队 token
+额度相同。验收四项：生成的算子与参考实现数值一致、算子级加速比、Strix Halo 上
+SGLang 端到端收益、token 用量不超额度。向 SGLang 提 PR 合入受欢迎但不是硬条件，
+全部成果 Apache-2.0 公开。
 
-| Requirement | Where this repository answers it |
+| 课题要求 | 本仓库的落点 |
 | --- | --- |
-| Strix Halo primary, R9700 advanced | `--gpu strix-halo` (gfx1151) and `--gpu r9700` (gfx1201), registered in [skills.py](src/kda/skills.py) with [rdna35-hardware](skills/rdna35-hardware/SKILL.md) and [rdna4-hardware](skills/rdna4-hardware/SKILL.md) |
-| AMD compilers and profilers | [amdgpu-profiling](skills/amdgpu-profiling/SKILL.md): `rocprof-compute` (formerly `omniperf`), `--experimental` on gfx12 |
-| Candidate → correctness → timing on the target card → iterate | The five-stage [judge](docs/designing-judges.md), unchanged |
-| Timing a Radeon honestly | [timer_protocol.py](src/kda/harness/timer_protocol.py): CUPTI on NVIDIA, a HIP event pair on ROCm (`timer=hip-event`) with an L2 flush per call; a graph request falls back to eager and records it |
-| The Strix Halo image | [Dockerfile.rocm](runtimes/Dockerfile.rocm), `ROCM_ARCH=gfx1151` by default; end-to-end runs use upstream `docker/rocm-gfx1151.Dockerfile` with `--attention-backend triton` |
-| Ship the kernel in SGLang's shape | [skills/README.md](skills/README.md#where-generated-kernels-land): `KernelBackend.KDA` specs, the `sglang.kernels.ops.<group>` facade, `*_gfx1151` / `*_gfx1201` variants of the gfx950 kernels |
+| Strix Halo 为主，R9700 为进阶 | `--gpu strix-halo`（gfx1151）与 `--gpu r9700`（gfx1201），注册于 [skills.py](src/kda/skills.py)，技能为 [rdna35-hardware](skills/rdna35-hardware/SKILL.md) 与 [rdna4-hardware](skills/rdna4-hardware/SKILL.md) |
+| AMD 的编译与性能分析工具 | [amdgpu-profiling](skills/amdgpu-profiling/SKILL.md)：`rocprof-compute`（原 `omniperf`），gfx12 需 `--experimental` |
+| 候选 → 正确性 → 目标卡测速 → 迭代 | 五阶段 [judge](docs/designing-judges.md)，流程不变 |
+| 在 Radeon 上可信地测速 | [timer_protocol.py](src/kda/harness/timer_protocol.py)：NVIDIA 用 CUPTI，ROCm 用 HIP event 对（`timer=hip-event`）并每次查询前冲刷 L2；ROCm 上抓图请求回落 `eager` 并如实记录 |
+| Strix Halo 镜像 | [Dockerfile.rocm](runtimes/Dockerfile.rocm)，`ROCM_ARCH` 默认 `gfx1151`；端到端跑 SGLang 用上游 `docker/rocm-gfx1151.Dockerfile` 加 `--attention-backend triton` |
+| 算子按 SGLang 规范可交付 | [skills/README.md](skills/README.md#where-generated-kernels-land)：`KernelBackend.KDA` 的 spec、`sglang.kernels.ops.<group>` façade、gfx950 算子的 `*_gfx1151` / `*_gfx1201` 变体 |
 
-Targets, skills, the vendor-dispatched timer and the ROCm image skeleton are in
-place. The operator-level speedup and the Strix Halo end-to-end gain need the real
-cards and stay hardware-gated. Two pieces are still open: there is no
-`tasks/openkda/` AMD task pack yet, so the built-in tasks run on the AMD targets as
-they are, and `Dockerfile.rocm` still needs the real Radeon base image and wheel
-index instead of its skeleton.
+目标卡、技能、按厂商分派的计时与环境证明、ROCm 镜像骨架已完成。算子级加速比与
+Strix Halo 端到端收益需要真机，仍标为 hardware-gated。另有两处未完成：
+`tasks/openkda/` 的 AMD 专用任务包尚未创建，内置任务直接在 AMD 目标上复用；
+`Dockerfile.rocm` 仍是骨架，需接入真正的 Radeon 基础镜像与 wheel index。
 
-## License
+## 快速开始
 
-KDA is licensed under the [Apache License 2.0](LICENSE).
+以 CPU 暂存一个内置任务，确认 agent 拿到的任务文档与技能，然后在 GPU 上跑。
+
+```sh
+uv sync --locked
+run=$(mktemp -d "$PWD/experiments/gdn.XXXXXX")
+uv run python launcher/stage_cells.py "$run" s1 gdn_prefill \
+  --language triton --gpu b300 --gpus 0 --hours 1
+cell=$(realpath "$run"/*/*/*/s1)
+```
+
+构建运行镜像，再用 `cellctl.sh` 启动 broker、judge 与 agent：
+
+```sh
+docker build -f runtimes/Dockerfile -t kda .
+bash launcher/cellctl.sh start "$cell"
+bash launcher/cellctl.sh status "$cell"
+```
+
+agent 在 `$cell/repo` 里工作，用 `gpu-run` 测速、用 `scripts/commit_and_submit.sh`
+提交，judge 的结论写在 `$run/.judge/ledger.csv` 的 `score` 列（`1.2` 即大负载上
+1.2× 的几何平均加速比）。完整的四步流程、目录索引与排错见
+[docs/getting-started.md](docs/getting-started.md)，AMD 目标把 `--gpu` 换成
+`strix-halo` 或 `r9700`、镜像换成 `-f runtimes/Dockerfile.rocm`。
+
+## 仓库结构
+
+| 路径 | 内容 |
+| --- | --- |
+| [src/kda/](src/kda) | judge、harness、执行后端、任务加载、技能注册 |
+| [launcher/](launcher/README.md) | 按任务与种子暂存 cell，启停 broker 与 judge |
+| [workflows/](workflows/README.md) | Ralph Loop、Flame Chase 等 agent 编排 |
+| [skills/](skills/README.md) | 各卡硬件技能与剖析技能 |
+| [tasks/](tasks) | 八个内置任务（mlsys26 / mlsys27） |
+| [runtimes/](runtimes) | `kda`、`kda:sglang`、`kda:tilelang`、`kda:tirx`、`kda:rocm` 镜像 |
+| [migrations/](migrations/README.md) | RSI 改造任务卡、验收阶梯与 ledger |
+| [docs/](docs/README.md) | 全部文档索引 |
+
+## 文档
+
+| 我想… | 读 |
+| --- | --- |
+| 参赛或对照课题要求 | [比赛说明](docs/aiht2027-track-1.1.md) |
+| 从零跑起来 | [快速开始](docs/getting-started.md) |
+| 自定义算子与任务 | [外部任务](docs/creating-tasks.md) · [trace 任务](docs/trace-tasks.md) |
+| 设计正确性检查 | [judge 设计](docs/designing-judges.md) · [各算子误差界](docs/kernel-acceptance.md) |
+| 换执行后端 | [执行后端](docs/backends.md) · [无 Docker 直跑](docs/docker-free.md) |
+| 服务引擎视角 | [engine 工作流](engine/workflows/README.md) · [engine 技能](engine/README.md) |
+
+跑 CPU 测试用 `uv run pytest`。
+
+## 许可与致谢
+
+本项目沿用上游的 [Apache License 2.0](LICENSE)，与课题要求的公开口径一致。
+上游 [KDA](https://github.com/NVlabs/kda)（NVIDIA）提供了 agent 工作流、judge
+与整套任务体系，方法见[技术报告](https://arxiv.org/abs/2612.38337)；AMD 后端的
+改造过程本身走本仓库自己的 RSI 闭环，逐轮记录在
+[migrations/ledger.csv](migrations/ledger.csv)。
+
+整合 KDA 产出的代码时，请在下游项目的提交信息与 PR 描述里保留一次致谢：
+
+```text
+Co-developed by KDA (@kernel-design-agents)
+```
