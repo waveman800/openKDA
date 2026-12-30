@@ -59,6 +59,7 @@ in `feedback.txt` and compare [scores](creating-tasks.md#scoring-modes) in
 
 | I want to… | Read |
 | --- | --- |
+| Enter AIHT2027 track 1.1 | [Contest brief and acceptance cross-check](aiht2027-track-1.1.md) |
 | Start from a serving engine | [Engine to kernel](../engine/workflows/engine_to_kernel/README.md) · [Kernel to engine](../engine/workflows/kernel_to_engine/README.md) · [Engine skills](../engine/README.md) |
 | Define an operator | [External tasks](creating-tasks.md) · [Use a trace](trace-tasks.md) · [Fetch datasets](kda-forward-real-workloads.md) |
 | Configure an agent | [Workflows](../workflows/README.md) · [GPU skills](../skills/README.md) · [Claude accounts](claude-accounts.md) |

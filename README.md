@@ -56,7 +56,9 @@ then launch the agent and benchmark its kernels on a GPU.
   `kda_forward` also score on Hopper, against a Hopper-capable baseline.
   For [AIHT2027 track 1.1](https://modelscope.cn/active/AIHT2027) the AMD targets
   are `--gpu strix-halo` (gfx1151, primary) and `--gpu r9700` (gfx1201, advanced),
-  with Instinct `mi300x` / `mi350x` still registered.
+  with Instinct `mi300x` / `mi350x` still registered. The
+  [contest brief](docs/aiht2027-track-1.1.md) maps every track requirement to a
+  file in this repository.
 - **[Execution backends](docs/backends.md)** · Docker, dedicated single-GPU containers,
   KCoral, Slurm and [native execution](docs/docker-free.md).
 
