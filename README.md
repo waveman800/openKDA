@@ -62,6 +62,59 @@ then launch the agent and benchmark its kernels on a GPU.
 - **[Execution backends](docs/backends.md)** · Docker, dedicated single-GPU containers,
   KCoral, Slurm and [native execution](docs/docker-free.md).
 
+## AIHT2027 track 1.1
+
+This repository is the entry for **track 1.1, Open Multi-Backend Kernel Design Agent
+for AMD (OpenKDA)** in direction one (Infra and heterogeneous compute) of the
+[ModelScope AI Open Contest 2027](https://modelscope.cn/active/AIHT2027), set by the
+SGLang community and mentored by Kevin Mi and Yichi Zhang (RadixArk, SGLang
+maintainers). The full brief, in Chinese, is
+[docs/aiht2027-track-1.1.md](docs/aiht2027-track-1.1.md); the task cards and
+verification rows live in [migrations/](migrations/README.md).
+
+The task: KDA generates, tunes and verifies GPU kernels, but the public project
+targets CUDA only. Moving that loop to AMD means rewiring the agent to a different
+compiler and profiler, keeping operator definitions, real workloads and correctness
+tests reusable across platforms, and landing on SGLang inference for Radeon cards
+and Ryzen AI PCs.
+
+| Stage | Date (Beijing) | What happens |
+| --- | --- | --- |
+| Registration | by 2027-01-10 18:00 | Pick the track and submit the team |
+| Build | until early March 2027 | Work with the mentors; submit code, demo, reproduction notes and results |
+| Track review | mid March 2027 | One Best Team per track advances |
+| Final | late March 2027 | The Best Teams present for the grand prize |
+
+Review is two-stage: Best Team within a track, then the grand prize across tracks.
+Teams are 1–3 people. Every entry must be open source on both ModelScope and GitHub
+with installation notes, tests and reproduction scripts; an irreproducible core
+experiment, leaked data or a rigged evaluation disqualifies the entry.
+
+Track 1.1 fixes the operator and the hardware: **Strix Halo first, R9700 as the
+advanced check**. A team builds the loop "generate a candidate → check correctness →
+time it on the target card → iterate", runs one designated operator end to end as the
+first milestone, and gets an equal token budget so that cost is part of the
+experiment rather than an operational detail. Acceptance has four items: the
+generated kernel matches the reference numerically, reports an operator-level
+speedup, shows an SGLang end-to-end gain on Strix Halo, and stays within the token
+budget. Merging into SGLang is welcome but not required; everything is Apache-2.0.
+
+| Requirement | Where this repository answers it |
+| --- | --- |
+| Strix Halo primary, R9700 advanced | `--gpu strix-halo` (gfx1151) and `--gpu r9700` (gfx1201), registered in [skills.py](src/kda/skills.py) with [rdna35-hardware](skills/rdna35-hardware/SKILL.md) and [rdna4-hardware](skills/rdna4-hardware/SKILL.md) |
+| AMD compilers and profilers | [amdgpu-profiling](skills/amdgpu-profiling/SKILL.md): `rocprof-compute` (formerly `omniperf`), `--experimental` on gfx12 |
+| Candidate → correctness → timing on the target card → iterate | The five-stage [judge](docs/designing-judges.md), unchanged |
+| Timing a Radeon honestly | [timer_protocol.py](src/kda/harness/timer_protocol.py): CUPTI on NVIDIA, a HIP event pair on ROCm (`timer=hip-event`) with an L2 flush per call; a graph request falls back to eager and records it |
+| The Strix Halo image | [Dockerfile.rocm](runtimes/Dockerfile.rocm), `ROCM_ARCH=gfx1151` by default; end-to-end runs use upstream `docker/rocm-gfx1151.Dockerfile` with `--attention-backend triton` |
+| Ship the kernel in SGLang's shape | [skills/README.md](skills/README.md#where-generated-kernels-land): `KernelBackend.KDA` specs, the `sglang.kernels.ops.<group>` facade, `*_gfx1151` / `*_gfx1201` variants of the gfx950 kernels |
+
+Targets, skills, the vendor-dispatched timer and the ROCm image skeleton are in
+place. The operator-level speedup and the Strix Halo end-to-end gain need the real
+cards and stay hardware-gated. Two pieces are still open: there is no
+`tasks/openkda/` AMD task pack yet, so the built-in tasks run on the AMD targets as
+they are, and `Dockerfile.rocm` still needs the real Radeon base image and wheel
+index instead of its skeleton.
+
 ## License
 
 KDA is licensed under the [Apache License 2.0](LICENSE).
