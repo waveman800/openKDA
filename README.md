@@ -40,30 +40,35 @@ Profiler，即 `rocprof-compute`）。注册表见 [src/kda/skills.py](src/kda/s
 本仓库参加[魔搭 AI 公开赛 2027](https://modelscope.cn/active/AIHT2027) 方向一
 「Infra 系统与异构算力」的**课题 1.1：面向 AMD 的开源多后端 Kernel Design Agent
 （OpenKDA）**，由 SGLang 社区出题，导师为 Kevin Mi 与 Yichi Zhang（RadixArk MTS，
-SGLang Maintainer）。完整中文说明、赛程细则与逐条验收对照见
+SGLang Maintainer）。完整中文说明与逐条验收对照见
 [docs/aiht2027-track-1.1.md](docs/aiht2027-track-1.1.md)，改造任务卡与验证记录见
 [migrations/](migrations/README.md)。
 
-课题要解决的问题：KDA 生成、调优、验证 GPU 算子的能力只有 CUDA 版本公开。搬到
-AMD 需要重接一套与 CUDA 不同的编译与性能分析工具，让算子定义、真实负载和正确性
-测试跨平台复用，最终落在 Radeon 显卡与 Ryzen AI PC 上的 SGLang 推理。
+**课题目标**：KDA 用 agent 生成、调优、验证 GPU 算子，但公开项目只面向 CUDA。
+本课题把这套流程搬到 AMD，让新硬件的算子适配不再靠人手逐个编写。要重接一套与
+CUDA 不同的编译和性能分析工具，让算子定义、真实负载与正确性测试跨平台复用，
+落地场景是 SGLang 在 Radeon 显卡和 Ryzen AI PC 上的推理。
 
-| 阶段 | 时间（北京时间） | 内容 |
+**比赛任务**：固定算子；指定硬件 **Strix Halo 为主，R9700 为进阶**；搭出
+"生成候选 → 正确性测试 → 目标卡测速 → 迭代"的 agent 流程；每队 token 额度相同
+以保证公平；阶段任务是在一个指定算子上跑通全流程，生成的算子通过正确性测试。
+
+**时间节点**（与赛事赛程对齐）：
+
+| 里程碑 | 时间 | 要求 |
 | --- | --- | --- |
-| 报名 | 截至 2027-01-10 18:00 | 选定课题并提交团队信息 |
-| 立项与实战 | 截至 2027 年 3 月上旬 | 与 Mentor 推进，统一提交代码、demo、复现说明与实验结果 |
-| 课题评审 | 2027 年 3 月中旬 | 每个课题选出 1 支 Best Team 晋级 |
+| 开题 | 报名后 | 定下 agent 流程设计和工具链方案 |
+| 第一次检查 | 赛程内 | 一个算子跑通全流程 |
+| 第二次检查 | 2027 年 3 月上旬前 | 全部指定算子在 Strix Halo 上有结果 |
+| 统一交付 | 2027 年 3 月上旬 | 仓库、生成的算子、报告，提交至魔搭社区与 GitHub |
 | 总决赛 | 2027 年 3 月下旬 | 各课题 Best Team 同场答辩，角逐全场大奖 |
 
-评审分两阶：先在课题内评出 Best Team，再跨课题角逐全场大奖。1–3 人成队，支持
-单人出战。作品须同步开源到魔搭社区与 GitHub 并互附链接，提供安装说明、测试与
-复现脚本；核心实验无法复现、存在数据泄露或评测作弊的取消评奖资格。
-
-课题 1.1 固定算子与硬件：**Strix Halo 为主，R9700 为进阶**。要搭出"生成候选 →
-正确性测试 → 目标卡测速 → 迭代"的流程，先让一个指定算子跑通全流程，每队 token
-额度相同。验收四项：生成的算子与参考实现数值一致、算子级加速比、Strix Halo 上
-SGLang 端到端收益、token 用量不超额度。向 SGLang 提 PR 合入受欢迎但不是硬条件，
-全部成果 Apache-2.0 公开。
+**验收标准四项**：生成的算子与参考实现数值一致；算子级加速比；Strix Halo 上
+SGLang 端到端收益；token 用量不超额度。**交付物**是独立仓库（agent 流程、算子
+定义、测试、生成的算子），同步开源至魔搭社区与 GitHub 并互附链接。**合入**方面，
+生成的算子可按 [`kda_kernels` 的规范](https://github.com/sgl-project/sglang/blob/main/python/sglang/kernels/README.md)
+向 SGLang 提 PR，合并不是硬条件。**许可证**为全部公开、Apache-2.0。**进入生态
+的路径**：算子进 SGLang 的 `kda_kernels/`，流程成为 KDA 的 AMD 后端。
 
 | 课题要求 | 本仓库的落点 |
 | --- | --- |
@@ -71,8 +76,10 @@ SGLang 端到端收益、token 用量不超额度。向 SGLang 提 PR 合入受�
 | AMD 的编译与性能分析工具 | [amdgpu-profiling](skills/amdgpu-profiling/SKILL.md)：`rocprof-compute`（原 `omniperf`），gfx12 需 `--experimental` |
 | 候选 → 正确性 → 目标卡测速 → 迭代 | 五阶段 [judge](docs/designing-judges.md)，流程不变 |
 | 在 Radeon 上可信地测速 | [timer_protocol.py](src/kda/harness/timer_protocol.py)：NVIDIA 用 CUPTI，ROCm 用 HIP event 对（`timer=hip-event`）并每次查询前冲刷 L2；ROCm 上抓图请求回落 `eager` 并如实记录 |
+| token 额度相同 | launcher 的 `--tokens` / `--dollars` 计入实验预算，与速度一并报告 |
 | Strix Halo 镜像 | [Dockerfile.rocm](runtimes/Dockerfile.rocm)，`ROCM_ARCH` 默认 `gfx1151`；端到端跑 SGLang 用上游 `docker/rocm-gfx1151.Dockerfile` 加 `--attention-backend triton` |
 | 算子按 SGLang 规范可交付 | [skills/README.md](skills/README.md#where-generated-kernels-land)：`KernelBackend.KDA` 的 spec、`sglang.kernels.ops.<group>` façade、gfx950 算子的 `*_gfx1151` / `*_gfx1201` 变体 |
+| 全部公开、Apache-2.0 | [LICENSE](LICENSE) |
 
 目标卡、技能、按厂商分派的计时与环境证明、ROCm 镜像骨架已完成。算子级加速比与
 Strix Halo 端到端收益需要真机，仍标为 hardware-gated。另有两处未完成：
@@ -133,10 +140,10 @@ agent 在 `$cell/repo` 里工作，用 `gpu-run` 测速、用 `scripts/commit_an
 
 ## 许可与致谢
 
-本项目沿用上游的 [Apache License 2.0](LICENSE)，与课题要求的公开口径一致。
-上游 [KDA](https://github.com/NVlabs/kda)（NVIDIA）提供了 agent 工作流、judge
-与整套任务体系，方法见[技术报告](https://arxiv.org/abs/2612.38337)；AMD 后端的
-改造过程本身走本仓库自己的 RSI 闭环，逐轮记录在
+本仓库的成果**全部公开、Apache-2.0**，与课题要求的可公开范围一致。上游
+[KDA](https://github.com/NVlabs/kda)（NVIDIA）提供了 agent 工作流、judge 与整套
+任务体系，方法见[技术报告](https://arxiv.org/abs/2612.38337)；AMD 后端的改造
+过程本身走本仓库自己的 RSI 闭环，逐轮记录在
 [migrations/ledger.csv](migrations/ledger.csv)。
 
 整合 KDA 产出的代码时，请在下游项目的提交信息与 PR 描述里保留一次致谢：
