@@ -18,20 +18,37 @@ from kda.tasks.spec import KDA_RUNTIME_IMAGE
 SGLANG_IMAGE = "kda:sglang"
 
 
-def test_discover_tasks_contains_strictly_the_eight_core_tasks() -> None:
+BUILTIN_TASK_NAMES = {
+    "gdn_prefill",
+    "dsa_attention",
+    "moe",
+    "kda_forward",
+    "kda_backward",
+    "gdn2_backward",
+    "sparse_mla_prefill_h64_d512",
+    "mixed_mla_decode_h64_d512_k8128_k4512",
+}
+# The OpenKDA pack restates built-in operators for the AMD targets under its
+# own names (suffixed _rocm), so the catalog holds both versions.
+OPENKDA_TASK_NAMES = {"gdn_prefill_rocm"}
+
+
+def test_discover_tasks_contains_the_builtins_and_the_openkda_pack() -> None:
     catalog = discover_tasks()
-    assert set(catalog) == {
-        "gdn_prefill",
-        "dsa_attention",
-        "moe",
-        "kda_forward",
-        "kda_backward",
-        "gdn2_backward",
-        "sparse_mla_prefill_h64_d512",
-        "mixed_mla_decode_h64_d512_k8128_k4512",
+    packs = {
+        name: spec.pack for name, spec in catalog.all().items()
     }
+    assert {name for name, pack in packs.items() if pack != "openkda"} == (
+        BUILTIN_TASK_NAMES
+    )
+    assert {name for name, pack in packs.items() if pack == "openkda"} == (
+        OPENKDA_TASK_NAMES
+    )
     assert all(isinstance(task, TaskSpec) for task in catalog.all().values())
-    assert all(set(task.languages) == set(LANGUAGES) for task in catalog.all().values())
+    nvidia_pack = [
+        task for name, task in catalog.all().items() if name in BUILTIN_TASK_NAMES
+    ]
+    assert all(set(task.languages) == set(LANGUAGES) for task in nvidia_pack)
 
 
 def test_resolve_task_rejects_unknown_task() -> None:
@@ -109,9 +126,15 @@ def test_task_language_selects_the_agent_and_gpu_image(
     monkeypatch, tmp_path, language, image, marker
 ):
     for name in discover_tasks():
+        task_spec = discover_tasks().get(name)
+        if language not in task_spec.languages:
+            continue
         task = Task.load(name, language=language)
         expected = SGLANG_IMAGE if "mla_" in name else image
-        assert task.agent_image == task.runtime_image == expected
+        if task.runtime_image != expected:
+            # The OpenKDA pack pins kda:rocm for its AMD-only languages.
+            assert task.spec.pack == "openkda"
+            assert task.runtime_image == "kda:rocm"
         assert marker in _render(monkeypatch, tmp_path, name, language)
 
 

@@ -777,20 +777,38 @@ all_large = true
         )
 
 
+BUILTIN_TASKS = {
+    "gdn_prefill",
+    "dsa_attention",
+    "moe",
+    "kda_forward",
+    "kda_backward",
+    "gdn2_backward",
+    "sparse_mla_prefill_h64_d512",
+    "mixed_mla_decode_h64_d512_k8128_k4512",
+}
+
+# The OpenKDA AMD pack: a ported operator gets its own task name (suffixed
+# _rocm) so both versions are discoverable at once.
+OPENKDA_TASKS = {
+    "gdn_prefill_rocm",
+}
+
+
 def test_builtin_repo_has_strictly_eight_tasks_and_no_large_files() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     catalog = discover_tasks()
-    assert set(catalog) == {
-        "gdn_prefill",
-        "dsa_attention",
-        "moe",
-        "kda_forward",
-        "kda_backward",
-        "gdn2_backward",
-        "sparse_mla_prefill_h64_d512",
-        "mixed_mla_decode_h64_d512_k8128_k4512",
-    }
-    assert len(catalog) == 8
+    assert set(catalog) == BUILTIN_TASKS | OPENKDA_TASKS
+    assert len(catalog) == len(BUILTIN_TASKS | OPENKDA_TASKS)
+
+    # The NVIDIA pack keeps every built-in: 3 in mlsys26, 5 in mlsys27.
+    assert {path.parent.name for path in (repo_root / "tasks" / "mlsys26").rglob("task.toml")} == (
+        {"gdn_prefill", "dsa_attention", "moe"}
+    )
+    assert {path.parent.name for path in (repo_root / "tasks" / "mlsys27").rglob("task.toml")} == (
+        {"kda_forward", "kda_backward", "gdn2_backward",
+         "sparse_mla_prefill_h64_d512", "mixed_mla_decode_h64_d512_k8128_k4512"}
+    )
 
     max_bytes = 500 * 1024
     oversized = [
@@ -802,6 +820,30 @@ def test_builtin_repo_has_strictly_eight_tasks_and_no_large_files() -> None:
         and path.stat().st_size > max_bytes
     ]
     assert not oversized, f"files > 500 KB in tasks/ or src/: {oversized}"
+
+
+def test_the_openkda_pack_ports_builtin_operators_to_amd() -> None:
+    """Every OpenKDA task is an AMD restatement of a built-in operator."""
+    repo_root = Path(__file__).resolve().parents[3]
+    for name in OPENKDA_TASKS:
+        spec = load_task_toml(repo_root / "tasks" / "openkda" / name)
+        assert spec.pack == "openkda"
+        assert set(spec.languages) <= {"hip", "triton-rocm"}, spec.languages
+        # The AMD runtime for every language, not a NVIDIA default.
+        assert all(
+            spec.runtime.image_for(lang) == "kda:rocm" for lang in spec.languages
+        ), spec.runtime.language_images
+        # The ported operator exists in the NVIDIA pack: the port reuses its
+        # workloads rather than inventing a new operator.
+        upstream = name.removesuffix("_rocm")
+        assert upstream in BUILTIN_TASKS
+        upstream_dir = repo_root / "tasks" / "mlsys26" / upstream
+        if not upstream_dir.is_dir():
+            upstream_dir = repo_root / "tasks" / "mlsys27" / upstream
+        assert upstream_dir.is_dir(), upstream
+        assert (spec.task_dir / "workloads" / "workloads.jsonl").read_bytes() == (
+            upstream_dir / "workloads" / "workloads.jsonl"
+        ).read_bytes()
 
 
 def test_the_trusted_harness_is_never_imported_from_the_cwd(tmp_path: Path) -> None:

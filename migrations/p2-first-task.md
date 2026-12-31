@@ -64,6 +64,11 @@
 1. `tasks/openkda/` 任务包：`baseline.py`（ROCm 基线 kernel）、`eval.py`、
    `task.toml`（languages = triton-rocm, hip）、workloads 复用 NVIDIA 版
    数据源（`kda.datasets fetch` 的 manifest 兼容）。
+   **首个任务已落地**：`tasks/openkda/gdn_prefill_rocm/`——hip + triton-rocm
+   两种语言、`kda:rocm` 镜像、30 个 varlen workload 与 mlsys26 原任务字节相同，
+   基线与正确性参考都是 FLA 的 Triton `chunk_kda`（`fla.ops.kda`，ROCm Triton
+   后端可用，无 NVIDIA 独占依赖）。任务名加 `_rocm` 后缀避免与内置任务重名
+   （`discover_tasks` 要求全目录名字唯一）。L2 校验已过；L3/L4 待硬件。
 2. 基线选择与诚实披露：写明基线是哪个库的哪个调用，judge 报告沿用
    `src/kda/judge/feedback.py` 的脱敏格式。
 3. `RuntimeSpec.language_images` 指向 `kda:rocm`（已在各 task.toml 加

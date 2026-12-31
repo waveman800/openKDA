@@ -252,6 +252,83 @@
    }
   ]
  },
+ "gdn_prefill_rocm": {
+  "size_policy": {
+   "axis": "total_seq_len",
+   "large_min": 4096
+  },
+  "judge_only_files": [
+   "TASK.md"
+  ],
+  "full": [
+   {
+    "name": "gdn_prefill_qk4_v8_d128_k_last",
+    "workloads": [
+     "official d0ce7b5d-49e2-4a0b-b2ce-a087139b7d6b large total_seq_len=8192 num_seqs=32 len_cu_seqlens=33 hidden=False size_class=large inputs=d413ad58",
+     "official 5b8a0e4b-5ed7-45d0-aec3-c2c154e515b1 large total_seq_len=8192 num_seqs=34 len_cu_seqlens=35 hidden=False size_class=large inputs=ef06e7d3",
+     "official 5d3fc66a-6bba-4602-8319-a1da07045354 large total_seq_len=8192 num_seqs=34 len_cu_seqlens=35 hidden=False size_class=large inputs=addfcf38",
+     "official 4b6143dd-0e5f-499f-93cb-076d9635bcd0 large total_seq_len=4124 num_seqs=15 len_cu_seqlens=16 hidden=False size_class=large inputs=761e3832",
+     "official 5835a2bc-8d60-43fc-b1ed-d4729ea62693 large total_seq_len=8192 num_seqs=32 len_cu_seqlens=33 hidden=False size_class=large inputs=64dacf9d",
+     "official cc310f94-60ea-4dcd-9e63-135dea91b83a large total_seq_len=8192 num_seqs=25 len_cu_seqlens=26 hidden=False size_class=large inputs=c389b950",
+     "official d49df0b2-7838-4865-9a51-7ec7877fe27f large total_seq_len=8192 num_seqs=48 len_cu_seqlens=49 hidden=False size_class=large inputs=618cd3a1",
+     "official e9e1e445-b41a-404b-a20f-bc869acc6cf0 large total_seq_len=8192 num_seqs=38 len_cu_seqlens=39 hidden=False size_class=large inputs=dd324a4c",
+     "official b8c8dc3c-3dfe-4334-a784-c477213e2f1a large total_seq_len=8192 num_seqs=38 len_cu_seqlens=39 hidden=False size_class=large inputs=03d551e2",
+     "official a9540651-862b-44af-ad75-57e2d9caf37a large total_seq_len=8192 num_seqs=20 len_cu_seqlens=21 hidden=False size_class=large inputs=22edbd82",
+     "official 06f21bb1-6cbd-4d55-b620-fb4d62181a71 large total_seq_len=8192 num_seqs=56 len_cu_seqlens=57 hidden=False size_class=large inputs=f0a5f2f6",
+     "official c2931c92-bbe9-43d9-bc55-9aed77901266 large total_seq_len=8192 num_seqs=37 len_cu_seqlens=38 hidden=False size_class=large inputs=247d2b1b",
+     "official 618df04a-540c-42fd-b2ce-285dfdf78422 large total_seq_len=8192 num_seqs=35 len_cu_seqlens=36 hidden=False size_class=large inputs=78e4177d",
+     "official 26244fb4-d295-4d4b-bf61-235d17fd0149 large total_seq_len=8192 num_seqs=43 len_cu_seqlens=44 hidden=False size_class=large inputs=3ce38a59",
+     "official a2629e02-611f-4264-8ee7-5c431f5fee4f large total_seq_len=8192 num_seqs=43 len_cu_seqlens=44 hidden=False size_class=large inputs=67d94052",
+     "official 9a5d694b-7d4c-4ee6-8315-a13053ab6f92 large total_seq_len=8192 num_seqs=57 len_cu_seqlens=58 hidden=False size_class=large inputs=01cb0a11",
+     "official 410794d4-6f70-4bb4-aed1-4669be9a610f large total_seq_len=8192 num_seqs=39 len_cu_seqlens=40 hidden=False size_class=large inputs=581df696",
+     "official 7ba9d519-7c0b-4eac-b2ad-ae403dce2f95 small total_seq_len=3999 num_seqs=13 len_cu_seqlens=14 hidden=False size_class=small inputs=f0618891",
+     "official 043e74e4-0297-4988-808a-0090be48a90e small total_seq_len=32 num_seqs=2 len_cu_seqlens=3 hidden=False size_class=small inputs=e9113fd1",
+     "official f4926229-e4ba-49a3-8b2f-df2ec79c333b small total_seq_len=1377 num_seqs=1 len_cu_seqlens=2 hidden=False size_class=small inputs=7df8ebb0",
+     "official 109addb1-15e0-4ff2-9b39-df3e79746af0 small total_seq_len=3271 num_seqs=2 len_cu_seqlens=3 hidden=False size_class=small inputs=08d439d2",
+     "official 6f1ad833-3d8a-4613-b5bd-a5d69263db1d small total_seq_len=2107 num_seqs=1 len_cu_seqlens=2 hidden=False size_class=small inputs=e17ad787",
+     "official 078a41ea-3a59-4b4f-b3c2-95cb6e538a6e small total_seq_len=81 num_seqs=2 len_cu_seqlens=3 hidden=False size_class=small inputs=e0968922",
+     "official 15856e8c-d105-478d-b0de-4ef8141b5a77 small total_seq_len=3028 num_seqs=5 len_cu_seqlens=6 hidden=False size_class=small inputs=3e1b9821",
+     "official 02c1e5f0-0d21-4c3c-a22d-40ad45a93549 small total_seq_len=30 num_seqs=1 len_cu_seqlens=2 hidden=False size_class=small inputs=03fb8751",
+     "official 08d4f2c4-dd07-4cc0-9d93-975c91b17577 small total_seq_len=973 num_seqs=3 len_cu_seqlens=4 hidden=False size_class=small inputs=288ba1ef",
+     "official 056224b8-0a27-4634-b93b-36beb658e135 small total_seq_len=68 num_seqs=1 len_cu_seqlens=2 hidden=False size_class=small inputs=398113e9",
+     "official 352c9ace-2650-481f-ab51-69394fd0f366 small total_seq_len=525 num_seqs=1 len_cu_seqlens=2 hidden=False size_class=small inputs=05ed683b",
+     "official 07aa7922-1848-48a9-830a-54216b5553b3 large total_seq_len=5709 num_seqs=2 len_cu_seqlens=3 hidden=False size_class=large inputs=e4629e0a",
+     "official a01a3f93-19b0-4b12-95e3-6132a41d628e small total_seq_len=2284 num_seqs=3 len_cu_seqlens=4 hidden=False size_class=small inputs=057fe793"
+    ],
+    "reference_fn": "baseline_prefill",
+    "timing_baseline_fn": "baseline_prefill",
+    "warmup": 3,
+    "iters": 50,
+    "trials": 5,
+    "atol": 0.01,
+    "rtol": 0.01,
+    "group_axis": "total_seq_len",
+    "max_rel_l2": 0.25,
+    "scale_atol_by_rms": false,
+    "placements": 1,
+    "comparison": "absolute_or_relative",
+    "timing_baseline_worker": "worker baseline.py",
+    "timing_mode": "eager",
+    "smoke_ids": [
+     "043e74e4-0297-4988-808a-0090be48a90e"
+    ],
+    "advisory_summary": false
+   }
+  ],
+  "fast": [
+   {
+    "warmup": 1,
+    "iters": 10,
+    "trials": 1,
+    "workloads": [
+     "official d0ce7b5d-49e2-4a0b-b2ce-a087139b7d6b large",
+     "official 5b8a0e4b-5ed7-45d0-aec3-c2c154e515b1 large",
+     "official 7ba9d519-7c0b-4eac-b2ad-ae403dce2f95 small",
+     "official 043e74e4-0297-4988-808a-0090be48a90e small"
+    ]
+   }
+  ]
+ },
  "kda_backward": {
   "size_policy": {
    "axis": "total_tokens",

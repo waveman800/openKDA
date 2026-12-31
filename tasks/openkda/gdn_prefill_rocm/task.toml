@@ -1,0 +1,22 @@
+name = "gdn_prefill_rocm"
+pack = "openkda"
+definition = "gdn_prefill_qk4_v8_d128_k_last"
+languages = ["hip", "triton-rocm"]
+gpu_count = 1
+datasets = []
+
+[runtime]
+default = "kda:rocm"
+
+[eval]
+runner = "script"
+entry = "eval.py"
+prewarm = false
+timeout_s = 3600
+
+[workspace]
+baseline = "baseline.py"
+
+[size_policy]
+axis = "total_seq_len"
+large_min = 4096

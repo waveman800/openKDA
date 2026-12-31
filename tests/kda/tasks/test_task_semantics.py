@@ -204,7 +204,9 @@ def test_task_evaluates_what_is_pinned(described, name) -> None:
 
 @pytest.mark.parametrize("name", TASKS)
 def test_judge_only_files_are_never_staged(tmp_path, name) -> None:
-    Task.load(name).setup(tmp_path)
+    spec = TASKS[name]
+    language = "hip" if "hip" in spec.languages else "cuda"
+    Task.load(name, language=language).setup(tmp_path)
     staged = {
         p.read_bytes(): p.name for p in (tmp_path / "repo").rglob("*") if p.is_file()
     }

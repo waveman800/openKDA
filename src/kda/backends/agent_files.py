@@ -85,9 +85,12 @@ def copy_file(src: int, dst: int) -> None:
     """Copy the contents, executable bit and times of an open file, as long as it is now."""
     info = os.fstat(src)
     offset = 0
+    copy_range = getattr(os, "copy_file_range", None)
     while (left := info.st_size - offset) > 0:
         try:  # shares the blocks where the file system can
-            copied = os.copy_file_range(src, dst, left, offset_src=offset)
+            if copy_range is None:
+                raise OSError("os.copy_file_range is unavailable on this Python")
+            copied = copy_range(src, dst, left, offset_src=offset)
         except OSError:
             copied = os.sendfile(dst, src, offset, left)
         if not copied:  # truncated meanwhile
